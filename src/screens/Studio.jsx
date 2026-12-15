@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
 import { engine, openMicrophone } from '../audio/engine'
 import { peaksOf, transcribeTeacher } from '../audio/pitch'
-import { FEELS, FORMS, KEYS, MODES, SCALES, STUDENT, TEACHER, barDuration, chordAt, makeTurns, normalizeLesson } from '../music/theory.js'
+import { encodeWav, findDownbeat, fitLoop, mono } from '../audio/loop.js'
+import { FEELS, FORMS, KEYS, MODES, SCALES, STUDENT, TEACHER, barDuration, chordAt, formLength, makeTurns, normalizeLesson } from '../music/theory.js'
 import { LevelDots } from '../components/Bits'
 import AudioLane from '../components/AudioLane'
 import { BackIcon, PlayIcon, TrashIcon } from '../components/Icons'
@@ -21,6 +22,7 @@ export default function Studio() {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState({ text: '', bad: false })
   const [armed, setArmed] = useState(false)
+  const [loopBars, setLoopBars] = useState(1)
   const recorder = useRef(null)
   const timer = useRef(null)
 
@@ -47,12 +49,12 @@ export default function Studio() {
   const update = (patch) => setDraft((d) => ({ ...d, ...patch }))
   const say = (text, bad = false) => setNote({ text, bad })
 
-  const attach = async (lane, blob, buffer, name, offset, kind) => {
+  const attach = async (lane, blob, buffer, name, offset, kind, extra = {}) => {
     say(lane === TEACHER_LANE ? 'Reading notes…' : 'Saving…')
     try {
       const audioId = await saveAudio(blob, buffer)
       setDraft((d) => {
-        const source = { kind, name, audioId, offset, peaks: peaksOf(buffer) }
+        const source = { kind, name, audioId, offset, peaks: peaksOf(buffer), ...extra }
         if (lane === TEACHER_LANE) source.events = transcribeTeacher(buffer, offset, d)
         return { ...d, [lane]: source }
       })
@@ -104,10 +106,12 @@ export default function Studio() {
     const t0 = startedAt + 0.2 + bar
     const offset = t0 - startedAt
     engine.countIn(t0, draft.bpm)
-    if (lane === 'backing') engine.click(t0, draft.bpm, draft.turns.length)
+    const looping = lane === 'backing'
+    const length = looping ? loopBars : draft.turns.length
+    if (looping) engine.click(t0, draft.bpm, loopBars)
     else if (draft.backing.audioId) {
       const { backing } = await loadLessonAudio(draft)
-      if (backing) engine.play(backing, t0, draft.backing.offset)
+      if (backing) engine.backing(backing, draft.backing, t0, draft.turns.length, draft.bpm)
     } else engine.band(t0, draft, draft.key, draft.bpm)
 
     mediaRecorder.onstop = async () => {
@@ -119,16 +123,28 @@ export default function Studio() {
         const blob = new Blob(chunks, { type: mediaRecorder.mimeType })
         const buffer = await engine.decode(await blob.arrayBuffer())
         const name = `Take ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-        await attach(lane, blob, buffer, name, offset, 'rec')
+        if (looping) {
+          const data = mono(buffer)
+          const start = findDownbeat(data, buffer.sampleRate, offset)
+          const samples = fitLoop(data, buffer.sampleRate, start, length * bar)
+          const loop = engine.bufferFrom(samples, buffer.sampleRate)
+          const wav = new Blob([encodeWav(samples, buffer.sampleRate)], { type: 'audio/wav' })
+          await attach(lane, wav, loop, `${name} · ${length} bar loop`, 0, 'rec', { loop: length })
+          engine.open()
+          engine.backing(loop, { loop: length }, engine.now + 0.1, Math.max(4, length * 2), draft.bpm)
+          say(`Trimmed to ${length} bar${length > 1 ? 's' : ''}. Looping it back.`)
+        } else {
+          await attach(lane, blob, buffer, name, offset, 'rec')
+        }
       } catch {
         say('Recording could not be saved.', true)
       }
       setBusy(false)
     }
     recorder.current = mediaRecorder
-    timer.current = setTimeout(stopRecording, (offset + draft.turns.length * bar + 0.4) * 1000)
+    timer.current = setTimeout(stopRecording, (offset + length * bar + (looping ? 0.3 : 0.4)) * 1000)
     setRecording(lane)
-    say(lane === 'backing' ? 'Recording to a click. Headphones on.' : 'Recording over the band. Headphones on.')
+    say(looping ? `Recording ${length} bar${length > 1 ? 's' : ''} to a click. Headphones on.` : 'Recording over the band. Headphones on.')
   }
 
   const tryIt = async () => {
@@ -271,12 +287,22 @@ export default function Studio() {
               </div>
             </div>
 
+            <div className="loop-pick">
+              <span className="field-label">Record a loop</span>
+              <div className="chips">
+                {[...new Set([1, 2, 4, formLength(draft)])].map((n) => (
+                  <button key={n} type="button" className={`chip${loopBars === n ? ' is-on' : ''}`} disabled={locked} onClick={() => setLoopBars(n)}>
+                    {n === formLength(draft) ? `Whole form · ${n}` : `${n} bar${n > 1 ? 's' : ''}`}
+                  </button>
+                ))}
+              </div>
+            </div>
             <AudioLane
               label="Band"
               color="var(--text)"
               source={draft.backing}
               generatedName="Generated band"
-              recordName="Record"
+              recordName={`Record ${loopBars} bar loop`}
               recording={recording === 'backing'}
               disabled={locked}
               onGenerated={() => update({ backing: { kind: 'gen' } })}

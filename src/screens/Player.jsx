@@ -88,14 +88,14 @@ export default function Player() {
     const t0 = engine.now + 0.25 + bar
     engine.countIn(t0, bpm)
 
-    if (audio.backing) engine.play(audio.backing, t0, lesson.backing.offset)
+    if (audio.backing) engine.backing(audio.backing, lesson.backing, t0, lesson.turns.length, bpm)
     else engine.band(t0, lesson, key, bpm)
 
     let teacherLines = []
     if (audio.teacher) {
       engine.play(audio.teacher, t0, lesson.teacher.offset, engine.leadBus)
       teacherLines = lesson.teacher.events || []
-    } else if (!audio.backing) {
+    } else {
       teacherLines = writeLines(lesson, TEACHER, lesson.seed, { key, bpm, everyBar: listenOnly })
       teacherLines.forEach((e) => engine.lead(e, t0))
     }

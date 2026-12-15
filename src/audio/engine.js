@@ -212,6 +212,21 @@ class Engine {
     this.sources.push(source)
   }
 
+  bufferFrom(samples, rate) {
+    const buffer = this.ctx.createBuffer(1, samples.length, rate)
+    buffer.copyToChannel(samples, 0)
+    return buffer
+  }
+
+  backing(buffer, source, t0, bars, bpm) {
+    if (!source.loop) {
+      this.play(buffer, t0, source.offset || 0)
+      return
+    }
+    const bar = barDuration(bpm)
+    for (let b = 0; b < bars; b += source.loop) this.play(buffer, t0 + b * bar)
+  }
+
   setTeacherVolume(level) {
     if (this.leadBus) this.leadBus.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02)
   }
