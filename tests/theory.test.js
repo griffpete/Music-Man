@@ -152,3 +152,21 @@ test('tab lines move up the neck smoothly', () => {
   const line = tabLine([{ midi: 69 }, { midi: 72 }, { midi: 74 }, { midi: 76 }], 'A')
   assert.deepEqual(line.map((p) => p.fret), [5, 8, 10, 12])
 })
+
+test('pitch detection does not jump an octave on bright low notes', () => {
+  const rate = 48000
+  for (const midi of [40, 43, 45, 47, 50, 52, 55, 57, 59, 60, 62, 64]) {
+    const freq = 440 * Math.pow(2, (midi - 69) / 12)
+    const samples = new Float32Array(2048).map((_, i) => {
+      let v = 0
+      for (let h = 1; h <= 6; h++) v += ([0.5, 0.9, 0.6, 0.4, 0.3, 0.2][h - 1] * Math.sin((2 * Math.PI * freq * h * i) / rate + h)) / 2
+      return v * 0.4
+    })
+    assert.equal(midiFromSamples(samples, rate), midi, `midi ${midi}`)
+  }
+})
+
+test('your own notes land around the 5th to 7th frets and follow you', () => {
+  const mine = tabLine([{ midi: 45 }, { midi: 47 }, { midi: 50 }, { midi: 52 }, { midi: 55 }], 'E', true)
+  assert.deepEqual(mine.map((p) => [p.string, p.fret]), [[5, 5], [5, 7], [4, 5], [4, 7], [3, 5]])
+})

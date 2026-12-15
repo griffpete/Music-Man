@@ -8,6 +8,7 @@ import Lesson from './screens/Lesson'
 import Player from './screens/Player'
 import Score from './screens/Score'
 import Progress from './screens/Progress'
+import Jams from './screens/Jams'
 import Studio from './screens/Studio'
 import PathBuilder from './screens/PathBuilder'
 
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/play/:id" element={<Player />} />
           <Route path="/score" element={<Score />} />
           <Route path="/progress" element={<Progress />} />
+          <Route path="/jams" element={<Jams />} />
           <Route path="/studio" element={admin(<PathBuilder />)} />
           <Route path="/studio/:id" element={admin(<Studio />)} />
           <Route path="*" element={<Library />} />

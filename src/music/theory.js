@@ -139,18 +139,18 @@ export function boxStartFret(key) {
   return start < 2 ? start + 12 : start
 }
 
-export function tabPosition(midi, key, near) {
-  const home = boxStartFret(key) + 1.5
-  const target = near === undefined ? home : (near + home) / 2
+export function tabPosition(midi, key, near, follow = false) {
+  const home = follow ? 6 : boxStartFret(key) + 1.5
+  const target = near === undefined ? home : follow ? near : (near + home) / 2
   const options = STRINGS.map((open, string) => ({ string, fret: midi - open })).filter((o) => o.fret >= 0 && o.fret <= 22)
   if (!options.length) return null
   return options.reduce((best, o) => (Math.abs(o.fret - target) < Math.abs(best.fret - target) ? o : best))
 }
 
-export function tabLine(events, key) {
+export function tabLine(events, key, follow = false) {
   let near
   return events.map((e) => {
-    const pos = tabPosition(e.midi, key, near)
+    const pos = tabPosition(e.midi, key, near, follow)
     if (pos) near = pos.fret
     return pos
   })

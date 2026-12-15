@@ -6,11 +6,14 @@ import { GenreAvatar, Stars } from '../components/Game'
 import Fretboard from '../components/Fretboard'
 import { BackIcon, EditIcon, PlayIcon } from '../components/Icons'
 import { LevelDots, LineChart } from '../components/Bits'
+import JamList from '../components/JamList'
+import { useJams } from '../state/useJams.js'
 
 export default function Lesson() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { lessons, status, scores, bestScores, genreOf, isAdmin } = useLessons()
+  const { jams, remove } = useJams(id)
   const lesson = lessons.find((l) => l.id === id)
   if (!lesson) return status === 'loading' ? null : <Navigate to="/" replace />
 
@@ -101,6 +104,16 @@ export default function Lesson() {
           <LineChart values={history.map((s) => s.overall ?? s.percent)} height={140} />
         </div>
       </div>
+
+      {jams?.length > 0 && (
+        <div className="panel">
+          <div className="panel-head">
+            <h2>Your jams</h2>
+            <Link to="/jams" className="text-link">All jams</Link>
+          </div>
+          <JamList jams={jams} onDelete={remove} />
+        </div>
+      )}
     </section>
   )
 }

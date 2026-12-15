@@ -1,70 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
 import { DIMENSIONS } from '../music/theory.js'
 import { genrePath, starsFor } from '../music/game.js'
 import { Stars } from '../components/Game'
 import { SkillBars } from '../components/Bits'
-import { PauseIcon, PlayIcon } from '../components/Icons'
+import Recording from '../components/Recording'
 
 const CIRCUMFERENCE = 2 * Math.PI * 100
-
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-
-function Recording({ url, seconds, title, color }) {
-  const audio = useRef(null)
-  const [playing, setPlaying] = useState(false)
-  const [time, setTime] = useState(0)
-  const length = seconds || 0
-
-  useEffect(() => {
-    const player = new Audio(url)
-    player.ontimeupdate = () => setTime(player.currentTime)
-    player.onended = () => {
-      setPlaying(false)
-      setTime(0)
-    }
-    audio.current = player
-    return () => player.pause()
-  }, [url])
-
-  const toggle = () => {
-    if (playing) audio.current.pause()
-    else audio.current.play()
-    setPlaying(!playing)
-  }
-
-  const seek = (e) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    audio.current.currentTime = ((e.clientX - box.left) / box.width) * length
-    setTime(audio.current.currentTime)
-  }
-
-  return (
-    <div className="recording" style={{ '--c': color }}>
-      <button type="button" className="recording-play" aria-label={playing ? 'Pause' : 'Play recording'} onClick={toggle}>
-        {playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
-      </button>
-      <div className="recording-body">
-        <div className="recording-head">
-          <strong>Your recording</strong>
-          <span className="muted">{clock(time)} / {clock(length)}</span>
-        </div>
-        <div className="recording-bar" onClick={seek}>
-          <span style={{ width: `${Math.min(100, (time / (length || 1)) * 100)}%` }} />
-        </div>
-      </div>
-      <a className="btn btn-ghost" href={url} download={`${title || 'jam'}.webm`}>Save</a>
-    </div>
-  )
-}
 
 export default function Score() {
   const navigate = useNavigate()
   const { state } = useLocation()
   const { lessons, bestScores, genreOf } = useLessons()
   if (!state?.result) return <Navigate to="/" replace />
-  const { result, lessonId, from, takeUrl, takeSeconds } = state
+  const { result, lessonId, from, takeUrl, takeSeconds, jamSaved } = state
   const lesson = lessons.find((l) => l.id === lessonId)
   const path = lesson ? genrePath(lessons, lesson.path, bestScores) : []
   const next = path[path.findIndex((n) => n.lesson.id === lessonId) + 1]?.lesson
@@ -100,7 +49,11 @@ export default function Score() {
         </div>
       </div>
 
-      {takeUrl && <Recording url={takeUrl} seconds={takeSeconds} title={lesson?.title} color={genre.color} />}
+      {takeUrl && (
+        <Recording url={takeUrl} seconds={takeSeconds} title={lesson?.title} color={genre.color}>
+          {jamSaved && <Link to="/jams" className="text-link">Saved to Jams</Link>}
+        </Recording>
+      )}
 
       <div className="tips">
         {result.tips.map((tip) => (

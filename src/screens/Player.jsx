@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
 import { createListener, engine, openMicrophone } from '../audio/engine'
 import { createSegmenter, midiFromSamples } from '../audio/pitch.js'
+import { saveJam } from '../storage/jams.js'
 import {
   FEELS, MODES, STUDENT, TEACHER, barDuration, chordAt, formLength, isGoodNote, scoreSession, tabLine, writeLines,
 } from '../music/theory.js'
@@ -103,12 +104,14 @@ export default function Player() {
     setPracticed(false)
 
     let takeUrl = null
+    let takeBlob = null
     if (!listenOnly && rec && stream.current) {
       const chunks = []
       const take = new MediaRecorder(engine.mix(stream.current))
       take.ondataavailable = (e) => chunks.push(e.data)
       take.onstop = () => {
-        takeUrl = URL.createObjectURL(new Blob(chunks, { type: take.mimeType }))
+        takeBlob = new Blob(chunks, { type: take.mimeType })
+        takeUrl = URL.createObjectURL(takeBlob)
       }
       take.start()
       recorder.current = take
@@ -130,9 +133,18 @@ export default function Player() {
       engine.close()
       setPlaying(false)
       const result = scoreSession(lesson, events.current, { key, bpm })
-      const go = () => {
+      const go = async () => {
         recordScore(lesson.id, result, { seconds: Math.round(total), key, bpm })
-        navigate('/score', { state: { result, lessonId: id, from: backTo, takeUrl, takeSeconds: total + bar, key, bpm } })
+        let jamSaved = false
+        if (takeBlob && id !== 'preview') {
+          try {
+            await saveJam({ lessonId: lesson.id, title: lesson.title, path: lesson.path, blob: takeBlob, seconds: total + bar, grade: result.grade, percent: result.percent, key, bpm })
+            jamSaved = true
+          } catch {
+            jamSaved = false
+          }
+        }
+        navigate('/score', { state: { result, lessonId: id, from: backTo, takeUrl, takeSeconds: total + bar, key, bpm, jamSaved } })
       }
       if (recorder.current?.state === 'recording') {
         recorder.current.addEventListener('stop', () => setTimeout(go, 0), { once: true })
@@ -215,7 +227,7 @@ export default function Player() {
   const shown = playing ? now : 0
   const tabEvents = [TEACHER, STUDENT].flatMap((side) => {
     const line = events.current.filter((e) => e.who === side && (side === TEACHER || e.t <= now))
-    const spots = tabLine(line, key)
+    const spots = tabLine(line, key, side === STUDENT)
     return line.map((e, i) => ({ e, i, pos: spots[i] }))
   })
   const tabNotes = !playing

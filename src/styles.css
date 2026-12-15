@@ -607,3 +607,13 @@ p { margin: 0; }
 .shell[data-genre] .main h1, .shell[data-genre] .main h2, .shell[data-genre] .eyebrow { color: var(--accent-ink); }
 .shell[data-genre] .side-link.is-active { color: var(--accent-ink); background: var(--accent-soft); }
 .shell[data-genre] .unit.is-locked .unit-head h2, .shell[data-genre] .unit.is-locked .eyebrow { color: var(--muted); }
+
+.jams { display: flex; flex-direction: column; gap: 14px; }
+.jams h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.jam-list { display: flex; flex-direction: column; gap: 14px; }
+.jam-row { display: flex; flex-direction: column; gap: 8px; }
+.jam-row-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.jam-title { font-weight: 700; font-size: 15px; }
+.jam-grade { margin-left: auto; font-weight: 800; font-size: 16px; }
+.jam-row .recording { padding: 12px 16px; }
+.jam-row .recording-play { width: 44px; height: 44px; }

@@ -1,13 +1,14 @@
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
 import { genreSummary } from '../music/game.js'
-import { ChartIcon, GridIcon, HomeIcon, SlidersIcon } from './Icons'
+import { ChartIcon, GridIcon, HeadphonesIcon, HomeIcon, SlidersIcon } from './Icons'
 import { GenreBadge } from './GenreIcons'
 
 const items = [
   { to: '/', label: 'Learn', icon: HomeIcon, end: true },
   { to: '/genres', label: 'Genres', icon: GridIcon },
   { to: '/progress', label: 'Progress', icon: ChartIcon },
+  { to: '/jams', label: 'Jams', icon: HeadphonesIcon },
   { to: '/studio', label: 'Studio', icon: SlidersIcon, admin: true },
 ]
 
