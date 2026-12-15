@@ -83,7 +83,7 @@ export default function Score() {
       <div className="score-top">
         <div className="ring">
           <svg width="240" height="240" viewBox="0 0 240 240" aria-hidden="true">
-            <circle cx="120" cy="120" r="100" fill="none" stroke="#1c1f27" strokeWidth="16" />
+            <circle cx="120" cy="120" r="100" fill="none" stroke="var(--surface-2)" strokeWidth="16" />
             <circle
               cx="120" cy="120" r="100" fill="none" stroke="var(--student)" strokeWidth="16" strokeLinecap="round"
               strokeDasharray={`${(result.overall / 100) * CIRCUMFERENCE} ${CIRCUMFERENCE}`}

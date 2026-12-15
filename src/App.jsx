@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useLessons } from './state/LessonsContext'
-import Account from './components/Account'
+import Topbar from './components/Topbar'
 import Sidebar from './components/Sidebar'
 import Library from './screens/Library'
 import Genres from './screens/Genres'
@@ -18,9 +18,7 @@ export default function App() {
     <div className="shell">
       <Sidebar />
       <main className="main">
-        <div className="topbar">
-          <Account />
-        </div>
+        <Topbar />
         <Routes>
           <Route path="/" element={<Library />} />
           <Route path="/genres" element={<Genres />} />

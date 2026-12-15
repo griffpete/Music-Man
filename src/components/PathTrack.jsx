@@ -1,47 +1,45 @@
 import { Link } from 'react-router-dom'
-import { FEELS } from '../music/theory.js'
+import { MODES } from '../music/theory.js'
 import { unitFocus } from '../music/game.js'
-import { CheckIcon, EarIcon, LockIcon, PlayIcon } from './Icons'
-import { GenreAvatar, Stars } from './Game'
+import { CheckIcon, LockIcon, PlayIcon } from './Icons'
+import { Stars } from './Game'
 
-const OFFSETS = [0, 56, 92, 56, 0, -56, -92, -56]
+const STATUS = { done: 'Complete', current: 'In progress', locked: 'Locked' }
 
-export default function PathTrack({ genre, path, empty }) {
-  const units = [...new Set(path.map((n) => n.lesson.level))].map((level) => ({ level, nodes: path.filter((n) => n.lesson.level === level) }))
-  let index = 0
+export const groupUnits = (path) =>
+  [...new Set(path.map((n) => n.lesson.level))].map((level) => {
+    const nodes = path.filter((n) => n.lesson.level === level)
+    const status = nodes.every((n) => n.state === 'done') ? 'done' : nodes.some((n) => n.state !== 'locked') ? 'current' : 'locked'
+    return { level, nodes, status }
+  })
+
+export default function PathTrack({ genre, path, empty, from }) {
+  const units = groupUnits(path)
 
   return (
     <div className="path-track">
       {units.map((unit) => (
-        <div key={unit.level} className="unit">
-          <div className="unit-head" style={{ '--c': genre.color }}>
-            <div>
-              <span className="eyebrow">Unit {unit.level}</span>
-              <h2>{genre.units[unit.level] || unitFocus(unit.nodes)}</h2>
-            </div>
-            <GenreAvatar genre={genre} size={52} />
+        <section key={unit.level} className={`unit is-${unit.status}`}>
+          <div className="unit-head">
+            <h2>Unit {unit.level} · {genre.units[unit.level] || unitFocus(unit.nodes)}</h2>
+            <span className={`unit-status is-${unit.status}`}>{STATUS[unit.status]}</span>
           </div>
-          <div className="nodes">
-            {unit.nodes.map(({ lesson, state, stars }) => {
-              const offset = OFFSETS[index++ % OFFSETS.length]
-              return (
-                <div key={lesson.id} className={`node-wrap${state === 'current' ? ' is-current' : ''}`} style={{ transform: `translateX(${offset}px)`, '--c': genre.color }}>
-                  {state === 'current' && <span className="node-bubble" style={{ color: genre.color }}>Start</span>}
-                  <Link
-                    to={`/lesson/${lesson.id}`}
-                    className={`node is-${state}`}
-                    style={{ '--c': genre.color, '--s': genre.shade }}
-                    aria-label={`${lesson.title}${state === 'locked' ? ', locked' : ''}`}
-                  >
-                    {state === 'locked' ? <LockIcon /> : state === 'done' ? <CheckIcon /> : lesson.mode === 'echo' ? <EarIcon /> : <PlayIcon size={26} />}
-                  </Link>
-                  <span className="node-title">{lesson.title}</span>
-                  {state === 'done' ? <Stars count={stars} size={14} /> : <span className="node-meta">{lesson.key} · {FEELS[lesson.style].name}{lesson.mode === 'echo' ? ' · Echo' : ''}</span>}
-                </div>
-              )
-            })}
+          <div className="unit-list">
+            {unit.nodes.map(({ lesson, state, stars }) => (
+              <Link key={lesson.id} to={`/lesson/${lesson.id}`} state={from ? { from } : undefined} className={`lesson-row is-${state}`}>
+                <span className="lesson-row-icon">
+                  {state === 'done' ? <CheckIcon size={14} /> : state === 'current' ? <PlayIcon size={11} /> : <LockIcon size={13} />}
+                </span>
+                <span className="lesson-row-title">{lesson.title}</span>
+                <span className="lesson-row-meta">{lesson.key} · {MODES[lesson.mode].name}</span>
+                <span className="lesson-row-meta is-bpm">{lesson.bpm} bpm</span>
+                <span className="lesson-row-end">
+                  {state === 'done' ? <Stars count={stars} size={14} /> : state === 'current' ? <span className="start-link">Start</span> : null}
+                </span>
+              </Link>
+            ))}
           </div>
-        </div>
+        </section>
       ))}
       {!path.length && <p className="muted center">{empty}</p>}
     </div>

@@ -2,6 +2,10 @@
 
 Trade solos with a teacher over a backing band. The teacher plays, then the student answers. The app listens and scores how many of the student's notes land in key.
 
+## Look
+
+Forest (light, Manrope) is the default. The sun/moon button in the top bar switches to Midnight (dark, Geist). The choice is saved per browser.
+
 ## Run it
 
 ```bash
@@ -14,7 +18,7 @@ npm test
 
 | Route | What it does |
 | --- | --- |
-| `/` | Learn: genre tabs (Blues, Rock, Jazz, Funk) and a winding lesson path per genre with units, stars and locked lessons, plus a daily goal, level and achievements rail |
+| `/` | Learn: pick a path in the sidebar (Blues, Rock, Jazz, Funk), see unit progress and a Continue button, then each unit as a list of lessons with stars and locks |
 | `/genres` | Every genre as a card with progress, stars, sessions and a jump back in button |
 | `/lesson/:id` | Hunter's note, the scale on the neck, the changes with target notes, and your score history |
 | `/play/:id` | Play-along. Tempo, Hunter on or muted, Record (your guitar plus the band), Jam or Listen, the live note lane, and a full-neck fretboard that lights up the current chord's tones |

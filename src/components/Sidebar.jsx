@@ -1,6 +1,7 @@
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
-import { ChartIcon, GridIcon, HomeIcon, Logo, SlidersIcon } from './Icons'
+import { genreSummary } from '../music/game.js'
+import { ChartIcon, GridIcon, HomeIcon, SlidersIcon } from './Icons'
 
 const items = [
   { to: '/', label: 'Learn', icon: HomeIcon, end: true },
@@ -10,14 +11,19 @@ const items = [
 ]
 
 export default function Sidebar() {
-  const { isAdmin } = useLessons()
+  const { isAdmin, genres, lessons, scores, bestScores } = useLessons()
+  const { pathname } = useLocation()
+  const [params] = useSearchParams()
+  const summary = genreSummary(genres, lessons, scores, bestScores)
+  const activeGenre = pathname === '/' ? params.get('genre') : null
+
   return (
     <aside className="sidebar">
       <Link to="/" className="brand">
-        <Logo />
+        <span className="brand-mark">J</span>
         <span>Jam with Hunter</span>
       </Link>
-      <nav className="side-nav">
+      <nav className="side-nav" aria-label="Main">
         {items.filter((item) => isAdmin || !item.admin).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `side-link${isActive ? ' is-active' : ''}`}>
             <Icon />
@@ -25,6 +31,16 @@ export default function Sidebar() {
           </NavLink>
         ))}
       </nav>
+      <div className="side-paths">
+        <span className="side-heading">Paths</span>
+        {summary.map(({ genre, done, total }) => (
+          <Link key={genre.id} to={`/?genre=${genre.id}`} className={`side-path${activeGenre === genre.id ? ' is-active' : ''}`}>
+            <span className="side-dot" style={{ background: genre.color }} />
+            <span className="side-path-name">{genre.name}</span>
+            <span className="side-count">{done}/{total}</span>
+          </Link>
+        ))}
+      </div>
     </aside>
   )
 }
