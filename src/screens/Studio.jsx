@@ -6,7 +6,6 @@ import { peaksOf, transcribeTeacher } from '../audio/pitch'
 import { BARS, FEELS, KEYS, STUDENT, TEACHER, barDuration, chordName, makeTurns } from '../music/theory.js'
 import { blankLesson } from '../music/seedLessons'
 import AudioLane from '../components/AudioLane'
-import Account from './Account'
 import { PlayIcon, PlusIcon, TrashIcon } from '../components/Icons'
 
 const TEACHER_LANE = 'teacher'
@@ -16,7 +15,7 @@ const copyLesson = (lesson) => ({ ...lesson, turns: [...lesson.turns], backing: 
 export default function Studio() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { lessons, status, draft, setDraft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, requiresAuth, session } = useLessons()
+  const { lessons, status, draft, setDraft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize } = useLessons()
   const [recording, setRecording] = useState(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState({ text: '', bad: false })
@@ -178,12 +177,6 @@ export default function Studio() {
   }
 
   const locked = busy || Boolean(recording)
-
-  if (requiresAuth && !session.isAdmin) {
-    if (!session.ready) return null
-    if (!session.user) return <Account title="Studio" />
-    return <div className="panel empty">This account can't edit lessons.</div>
-  }
 
   return (
     <section className="studio">

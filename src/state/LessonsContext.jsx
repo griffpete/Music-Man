@@ -13,7 +13,6 @@ const newestFirst = (list) =>
 export function LessonsProvider({ children }) {
   const [lessons, setLessons] = useState([])
   const [status, setStatus] = useState('loading')
-  const [session, setSession] = useState({ user: null, isAdmin: false, ready: false })
   const [scores, setScores] = useState([])
   const [draft, setDraft] = useState(null)
   const buffers = useRef(new Map())
@@ -21,7 +20,7 @@ export function LessonsProvider({ children }) {
   const loadLessons = useCallback(async () => {
     try {
       let list = await store.listLessons()
-      if (!list.length && store.seedsOnClient && !localStorage.getItem(SEEDED_KEY)) {
+      if (!list.length && store.name === 'browser' && !localStorage.getItem(SEEDED_KEY)) {
         list = seedLessons()
         await Promise.all(list.map((lesson) => store.saveLesson(lesson)))
         localStorage.setItem(SEEDED_KEY, '1')
@@ -34,25 +33,10 @@ export function LessonsProvider({ children }) {
     }
   }, [])
 
-  const loadSession = useCallback(async () => {
-    try {
-      const next = await store.getSession()
-      setSession({ ...next, ready: true })
-      setScores(next.user ? await store.listScores() : [])
-    } catch {
-      setSession({ user: null, isAdmin: false, ready: true })
-      setScores([])
-    }
-  }, [])
-
   useEffect(() => {
     loadLessons()
-    loadSession()
-    return store.onAuthChange(() => {
-      loadSession()
-      loadLessons()
-    })
-  }, [loadLessons, loadSession])
+    store.listScores().then(setScores).catch(() => setScores([]))
+  }, [loadLessons])
 
   const getBuffer = useCallback(async (audioId) => {
     if (!audioId) return null
@@ -106,7 +90,7 @@ export function LessonsProvider({ children }) {
 
   const recordScore = useCallback(
     async (lessonId, result) => {
-      if (!session.user || !lessons.some((l) => l.id === lessonId)) return
+      if (!lessons.some((l) => l.id === lessonId)) return
       try {
         const saved = await store.saveScore({ lessonId, ...result })
         setScores((list) => [saved, ...list])
@@ -114,7 +98,7 @@ export function LessonsProvider({ children }) {
         return
       }
     },
-    [session.user, lessons],
+    [lessons],
   )
 
   const bestScores = useMemo(() => {
@@ -125,21 +109,12 @@ export function LessonsProvider({ children }) {
     return best
   }, [scores])
 
-  const auth = useMemo(
-    () => ({
-      signIn: (email, password) => store.signIn(email, password),
-      signUp: (email, password) => store.signUp(email, password),
-      signOut: () => store.signOut(),
-    }),
-    [],
-  )
-
   const value = useMemo(
     () => ({
       lessons, status, draft, setDraft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize,
-      session, auth, recordScore, bestScores, requiresAuth: store.requiresAuth, backend: store.name,
+      recordScore, bestScores, backend: store.name,
     }),
-    [lessons, status, draft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, session, auth, recordScore, bestScores],
+    [lessons, status, draft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, recordScore, bestScores],
   )
 
   return <LessonsContext.Provider value={value}>{children}</LessonsContext.Provider>

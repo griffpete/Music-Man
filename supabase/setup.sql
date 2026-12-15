@@ -1,17 +1,13 @@
-create table if not exists public.admins (
-  user_id uuid primary key references auth.users (id) on delete cascade,
-  created_at timestamptz not null default now()
-);
-
-create or replace function public.is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select exists (select 1 from public.admins where user_id = auth.uid());
-$$;
+drop policy if exists "demo read audio" on storage.objects;
+drop policy if exists "demo upload audio" on storage.objects;
+drop policy if exists "demo update audio" on storage.objects;
+drop policy if exists "demo delete audio" on storage.objects;
+drop policy if exists "anyone reads published audio" on storage.objects;
+drop policy if exists "admins upload audio" on storage.objects;
+drop policy if exists "admins update audio" on storage.objects;
+drop policy if exists "admins delete audio" on storage.objects;
+drop function if exists public.is_admin() cascade;
+drop table if exists public.admins;
 
 create table if not exists public.lessons (
   id text primary key,
@@ -25,14 +21,15 @@ create table if not exists public.lessons (
   backing jsonb not null default '{"kind":"gen"}'::jsonb,
   teacher jsonb not null default '{"kind":"gen"}'::jsonb,
   published boolean not null default true,
-  created_by uuid default auth.uid() references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+alter table public.lessons drop column if exists created_by;
+
 create table if not exists public.scores (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  device_id text,
   lesson_id text not null references public.lessons (id) on delete cascade,
   percent integer not null check (percent between 0 and 100),
   total integer not null default 0,
@@ -42,15 +39,10 @@ create table if not exists public.scores (
   created_at timestamptz not null default now()
 );
 
-create index if not exists scores_user_lesson on public.scores (user_id, lesson_id);
-
-alter table public.admins enable row level security;
-alter table public.lessons enable row level security;
-alter table public.scores enable row level security;
-
-drop policy if exists "admins see own row" on public.admins;
-create policy "admins see own row" on public.admins
-  for select to authenticated using (user_id = auth.uid());
+alter table public.scores add column if not exists device_id text;
+alter table public.scores drop column if exists user_id;
+drop index if exists public.scores_user_lesson;
+create index if not exists scores_device_lesson on public.scores (device_id, lesson_id);
 
 drop policy if exists "demo read lessons" on public.lessons;
 drop policy if exists "demo write lessons" on public.lessons;
@@ -58,50 +50,31 @@ drop policy if exists "anyone reads published lessons" on public.lessons;
 drop policy if exists "admins insert lessons" on public.lessons;
 drop policy if exists "admins update lessons" on public.lessons;
 drop policy if exists "admins delete lessons" on public.lessons;
-create policy "anyone reads published lessons" on public.lessons
-  for select to anon, authenticated using (published or public.is_admin());
-create policy "admins insert lessons" on public.lessons
-  for insert to authenticated with check (public.is_admin());
-create policy "admins update lessons" on public.lessons
-  for update to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy "admins delete lessons" on public.lessons
-  for delete to authenticated using (public.is_admin());
-
 drop policy if exists "users read own scores" on public.scores;
 drop policy if exists "users add own scores" on public.scores;
 drop policy if exists "users delete own scores" on public.scores;
-create policy "users read own scores" on public.scores
-  for select to authenticated using (user_id = auth.uid());
-create policy "users add own scores" on public.scores
-  for insert to authenticated with check (user_id = auth.uid());
-create policy "users delete own scores" on public.scores
-  for delete to authenticated using (user_id = auth.uid());
+drop policy if exists "demo scores" on public.scores;
+
+alter table public.lessons enable row level security;
+alter table public.scores enable row level security;
+
+create policy "demo write lessons" on public.lessons
+  for all to anon, authenticated using (true) with check (true);
+create policy "demo scores" on public.scores
+  for all to anon, authenticated using (true) with check (true);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('audio', 'audio', false, 52428800, array['audio/*'])
-on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
-drop policy if exists "demo read audio" on storage.objects;
-drop policy if exists "demo upload audio" on storage.objects;
-drop policy if exists "anyone reads published audio" on storage.objects;
-drop policy if exists "admins upload audio" on storage.objects;
-drop policy if exists "admins update audio" on storage.objects;
-drop policy if exists "admins delete audio" on storage.objects;
-create policy "anyone reads published audio" on storage.objects
-  for select to anon, authenticated using (
-    bucket_id = 'audio' and (
-      public.is_admin() or exists (
-        select 1 from public.lessons l
-        where l.published and (l.backing ->> 'audioId' = storage.objects.name or l.teacher ->> 'audioId' = storage.objects.name)
-      )
-    )
-  );
-create policy "admins upload audio" on storage.objects
-  for insert to authenticated with check (bucket_id = 'audio' and public.is_admin());
-create policy "admins update audio" on storage.objects
-  for update to authenticated using (bucket_id = 'audio' and public.is_admin());
-create policy "admins delete audio" on storage.objects
-  for delete to authenticated using (bucket_id = 'audio' and public.is_admin());
+create policy "demo read audio" on storage.objects
+  for select to anon, authenticated using (bucket_id = 'audio');
+create policy "demo upload audio" on storage.objects
+  for insert to anon, authenticated with check (bucket_id = 'audio');
+create policy "demo update audio" on storage.objects
+  for update to anon, authenticated using (bucket_id = 'audio');
+create policy "demo delete audio" on storage.objects
+  for delete to anon, authenticated using (bucket_id = 'audio');
 
 insert into public.lessons (id, title, key, bpm, style, trade, seed, turns, created_at) values
   ('shuffle-in-a', 'Shuffle in A', 'A', 96, 'Blues', 4, 101, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, '2026-12-01T00:00:00.000Z'::timestamptz),

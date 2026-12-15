@@ -1,6 +1,16 @@
 import { createClient } from '@supabase/supabase-js'
 
 const BUCKET = 'audio'
+const DEVICE_KEY = 'fours-device'
+
+const deviceId = () => {
+  let id = localStorage.getItem(DEVICE_KEY)
+  if (!id) {
+    id = crypto.randomUUID()
+    localStorage.setItem(DEVICE_KEY, id)
+  }
+  return id
+}
 
 const toRow = (lesson) => ({
   id: lesson.id,
@@ -53,28 +63,6 @@ export function createSupabaseStore(url, anonKey) {
 
   return {
     name: 'supabase',
-    requiresAuth: true,
-    seedsOnClient: false,
-    async getSession() {
-      const { data } = await supabase.auth.getSession()
-      const user = data.session?.user ?? null
-      if (!user) return { user: null, isAdmin: false }
-      const admin = check(await supabase.from('admins').select('user_id').eq('user_id', user.id).maybeSingle())
-      return { user: { id: user.id, email: user.email }, isAdmin: Boolean(admin) }
-    },
-    onAuthChange(callback) {
-      const { data } = supabase.auth.onAuthStateChange(() => setTimeout(callback, 0))
-      return () => data.subscription.unsubscribe()
-    },
-    async signIn(email, password) {
-      check(await supabase.auth.signInWithPassword({ email, password }))
-    },
-    async signUp(email, password) {
-      return check(await supabase.auth.signUp({ email, password }))
-    },
-    async signOut() {
-      check(await supabase.auth.signOut())
-    },
     async listLessons() {
       const rows = check(await supabase.from('lessons').select('*').order('created_at', { ascending: true }))
       return rows.map(fromRow)
@@ -98,16 +86,14 @@ export function createSupabaseStore(url, anonKey) {
       const row = check(
         await supabase
           .from('scores')
-          .insert({ lesson_id: score.lessonId, percent: score.percent, total: score.total, good: score.good, best: score.best, turns: score.turns })
+          .insert({ device_id: deviceId(), lesson_id: score.lessonId, percent: score.percent, total: score.total, good: score.good, best: score.best, turns: score.turns })
           .select()
           .single(),
       )
       return fromScoreRow(row)
     },
     async listScores() {
-      const { data } = await supabase.auth.getSession()
-      if (!data.session) return []
-      const rows = check(await supabase.from('scores').select('*').order('created_at', { ascending: false }).limit(500))
+      const rows = check(await supabase.from('scores').select('*').eq('device_id', deviceId()).order('created_at', { ascending: false }).limit(500))
       return rows.map(fromScoreRow)
     },
   }

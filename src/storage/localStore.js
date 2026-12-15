@@ -1,6 +1,5 @@
 const DB_NAME = 'fours'
 const VERSION = 2
-const LOCAL_USER = { id: 'local', email: null }
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -28,13 +27,6 @@ async function run(storeName, mode, action) {
 
 export const localStore = {
   name: 'browser',
-  requiresAuth: false,
-  seedsOnClient: true,
-  getSession: async () => ({ user: LOCAL_USER, isAdmin: true }),
-  onAuthChange: () => () => {},
-  signIn: async () => {},
-  signUp: async () => {},
-  signOut: async () => {},
   listLessons: () => run('lessons', 'readonly', (store) => store.getAll()),
   saveLesson: (lesson) => run('lessons', 'readwrite', (store) => store.put(lesson)),
   deleteLesson: (id) => run('lessons', 'readwrite', (store) => store.delete(id)),

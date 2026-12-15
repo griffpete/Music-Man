@@ -46,10 +46,3 @@ export const Logo = () => (
     <rect x="23" y="12" width="5" height="8" rx="2.5" fill="var(--student)" />
   </svg>
 )
-
-export const UserIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" {...stroke} aria-hidden="true">
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-  </svg>
-)
