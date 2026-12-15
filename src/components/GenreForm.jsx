@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { COLORS, genreId } from '../music/genres.js'
 import { GenreAvatar } from './Game'
 import { CheckIcon, ImageIcon } from './Icons'
+import { GENRE_ICONS, GenreGlyph, iconOf } from './GenreIcons'
 
 const SIZE = 360
 
@@ -80,6 +81,16 @@ export default function GenreForm({ genre, genres, onSave, onCancel }) {
             {COLORS.map((c) => (
               <button key={c.color} type="button" className={`swatch${form.color === c.color ? ' is-on' : ''}`} style={{ background: c.color }} aria-label={`Color ${c.color}`} onClick={() => update(c)}>
                 {form.color === c.color && <CheckIcon size={18} />}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span className="field-label">Icon</span>
+          <div className="icon-picks">
+            {GENRE_ICONS.map((name) => (
+              <button key={name} type="button" className={`icon-pick${iconOf(form) === name ? ' is-on' : ''}`} aria-label={`Icon ${name}`} onClick={() => update({ icon: name })}>
+                <GenreGlyph name={name} size={22} />
               </button>
             ))}
           </div>

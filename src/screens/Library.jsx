@@ -4,6 +4,7 @@ import { genrePath, genreSummary } from '../music/game.js'
 import { ArrowIcon, EditIcon } from '../components/Icons'
 import PathTrack, { groupUnits } from '../components/PathTrack'
 import { GenreAvatar } from '../components/Game'
+import { GenreBadge } from '../components/GenreIcons'
 
 export default function Library() {
   const { lessons, status, bestScores, scores, genres, genreOf, isAdmin } = useLessons()
@@ -21,7 +22,7 @@ export default function Library() {
       <div className="genre-chips" role="tablist" aria-label="Genres">
         {summary.map(({ genre: g }) => (
           <button key={g.id} type="button" role="tab" aria-selected={g.id === genre.id} className={`genre-chip${g.id === genre.id ? ' is-on' : ''}`} onClick={() => setParams({ genre: g.id })}>
-            <span className="side-dot" style={{ background: g.color }} />
+            <GenreBadge genre={g} size={20} />
             {g.name}
           </button>
         ))}

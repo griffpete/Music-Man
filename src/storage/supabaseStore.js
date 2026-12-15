@@ -28,6 +28,7 @@ const toGenreRow = (genre) => ({
   id: genre.id,
   name: genre.name,
   tagline: genre.tagline,
+  icon: genre.icon,
   color: genre.color,
   shade: genre.shade,
   image: genre.image,
@@ -41,6 +42,7 @@ const fromGenreRow = (row) => ({
   id: row.id,
   name: row.name,
   tagline: row.tagline,
+  icon: row.icon || '',
   color: row.color,
   shade: row.shade,
   image: row.image,
@@ -93,7 +95,14 @@ export function createSupabaseStore(url, anonKey) {
       return rows.map(fromGenreRow)
     },
     async saveGenre(genre) {
-      check(await supabase.from('genres').upsert(toGenreRow(genre)))
+      const row = toGenreRow(genre)
+      const { error } = await supabase.from('genres').upsert(row)
+      if (error && /icon/.test(error.message)) {
+        delete row.icon
+        check(await supabase.from('genres').upsert(row))
+      } else if (error) {
+        throw error
+      }
     },
     async deleteGenre(id) {
       check(await supabase.from('genres').delete().eq('id', id))

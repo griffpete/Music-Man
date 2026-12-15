@@ -48,6 +48,9 @@ create table if not exists public.genres (
   position integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+alter table public.genres add column if not exists icon text not null default '';
+
 update public.lessons set style = case style when 'Blues' then 'shuffle' when 'Jazz' then 'swing' when 'Gospel' then 'shuffle' when 'Funk' then 'funk' else style end;
 
 create table if not exists public.scores (
@@ -154,3 +157,5 @@ insert into public.genres (id, name, tagline, color, shade, image, credit, credi
   ('jazz', 'Jazz', 'Speak the language of the changes', '#7c4dcc', '#5f37a6', 'https://images.unsplash.com/photo-1490915829216-3f2347b1e830?auto=format&fit=crop&w=480&h=480&q=70', 'AJ Garcia', 'https://unsplash.com/photos/greyscale-photo-of-man-playing-electric-guitar-on-stage-Io89_xzWFp0', 2),
   ('funk', 'Funk', 'Rhythm first, always', '#e08a00', '#b56f00', 'https://images.unsplash.com/photo-1512404871764-1cf03a297841?auto=format&fit=crop&w=480&h=480&q=70', 'Andy Lee', 'https://unsplash.com/photos/man-playing-as-electric-bass-guitar-FuDKEwFLsQU', 3)
 on conflict (id) do nothing;
+
+update public.genres set icon = case id when 'blues' then 'guitar' when 'rock' then 'bolt' when 'jazz' then 'sax' when 'funk' then 'disco' else 'note' end where icon = '';
