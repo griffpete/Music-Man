@@ -21,10 +21,7 @@ export default function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <Link to="/" className="brand">
-        <span className="brand-mark">J</span>
-        <span>Jam with Hunter</span>
-      </Link>
+      <Link to="/" className="brand">Jam with Hunter</Link>
       <nav className="side-nav" aria-label="Main">
         {items.filter((item) => isAdmin || !item.admin).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `side-link${isActive ? ' is-active' : ''}`}>

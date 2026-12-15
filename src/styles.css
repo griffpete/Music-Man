@@ -461,8 +461,7 @@ p { margin: 0; }
 
 .shell { display: flex; min-height: 100vh; }
 .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; width: 248px; flex: none; border-right: 1px solid var(--line); background: var(--side); padding: 22px 14px; display: flex; flex-direction: column; gap: 26px; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 800; font-size: 16px; letter-spacing: -0.01em; }
-.brand-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.brand { display: block; padding: 0 8px; font-family: 'Pacifico', cursive; font-weight: 400; font-size: 25px; line-height: 1.2; color: var(--text); }
 .side-nav { display: flex; flex-direction: column; gap: 2px; }
 .side-link { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--muted); }
 .side-link svg { width: 18px; height: 18px; }
