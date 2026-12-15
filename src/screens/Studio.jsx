@@ -57,8 +57,8 @@ export default function Studio() {
         return { ...d, [lane]: source }
       })
       say('')
-    } catch {
-      say('Could not save that audio.', true)
+    } catch (error) {
+      say(`Could not save that audio${error?.message ? `: ${error.message}` : '.'}`, true)
     }
   }
 

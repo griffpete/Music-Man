@@ -98,7 +98,7 @@ create policy "demo genres" on public.genres
   for all to anon, authenticated using (true) with check (true);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('audio', 'audio', false, 52428800, array['audio/*'])
+values ('audio', 'audio', false, 52428800, array['audio/*', 'audio/webm', 'audio/mp4', 'audio/x-m4a', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/aac'])
 on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 create policy "demo read audio" on storage.objects

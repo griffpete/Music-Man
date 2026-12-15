@@ -25,7 +25,7 @@ export default function PathTrack({ genre, path, empty }) {
             {unit.nodes.map(({ lesson, state, stars }) => {
               const offset = OFFSETS[index++ % OFFSETS.length]
               return (
-                <div key={lesson.id} className="node-wrap" style={{ transform: `translateX(${offset}px)` }}>
+                <div key={lesson.id} className={`node-wrap${state === 'current' ? ' is-current' : ''}`} style={{ transform: `translateX(${offset}px)`, '--c': genre.color }}>
                   {state === 'current' && <span className="node-bubble" style={{ color: genre.color }}>Start</span>}
                   <Link
                     to={`/lesson/${lesson.id}`}

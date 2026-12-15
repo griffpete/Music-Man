@@ -99,9 +99,12 @@ export function createSupabaseStore(url, anonKey) {
       check(await supabase.from('genres').delete().eq('id', id))
     },
     async saveAudio(blob) {
-      const extension = (blob.type.split('/')[1] || 'webm').split(';')[0]
+      const type = blob.type.split(';')[0].trim() || 'audio/webm'
+      const contentType = type.startsWith('audio/') ? type : `audio/${type.split('/')[1] || 'webm'}`
+      const extension = { 'audio/mpeg': 'mp3', 'audio/x-m4a': 'm4a', 'audio/mp4': 'm4a', 'audio/wav': 'wav', 'audio/x-wav': 'wav' }[contentType] || contentType.split('/')[1]
       const path = `${crypto.randomUUID()}.${extension}`
-      check(await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'audio/webm' }))
+      const file = new Blob([blob], { type: contentType })
+      check(await supabase.storage.from(BUCKET).upload(path, file, { contentType }))
       return path
     },
     async loadAudio(path) {
