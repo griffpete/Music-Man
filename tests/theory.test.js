@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   FORMS, chordAt, echoLines, gradeFor, isGoodNote, leadNotes, makeTurns, normalizeLesson, practiceStats, scoreSession, totalBars,
-  turnRanges, writeLines,
+  tabLine, tabPosition, turnRanges, writeLines,
 } from '../src/music/theory.js'
 import { seedLessons } from '../src/music/seedLessons.js'
 import { midiFromSamples } from '../src/audio/pitch.js'
@@ -137,4 +137,18 @@ test('moving a lesson reorders and renumbers units', async () => {
   const swapped = swapUnits(across.lessons, across.units, 1, 2)
   assert.deepEqual(inUnit(swapped.lessons, 1), ['b', 'd'])
   assert.deepEqual(swapped.units, { 1: 'Late' })
+})
+
+test('tab positions stay in the key box', () => {
+  assert.deepEqual(tabPosition(45, 'A'), { string: 5, fret: 5 })
+  assert.deepEqual(tabPosition(48, 'A'), { string: 5, fret: 8 })
+  assert.deepEqual(tabPosition(60, 'A'), { string: 2, fret: 5 })
+  assert.deepEqual(tabPosition(64, 'A'), { string: 1, fret: 5 })
+  assert.deepEqual(tabPosition(69, 'A'), { string: 0, fret: 5 })
+  assert.equal(tabPosition(30, 'A'), null)
+})
+
+test('tab lines move up the neck smoothly', () => {
+  const line = tabLine([{ midi: 69 }, { midi: 72 }, { midi: 74 }, { midi: 76 }], 'A')
+  assert.deepEqual(line.map((p) => p.fret), [5, 8, 10, 12])
 })

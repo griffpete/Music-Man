@@ -1,10 +1,4 @@
-import { TEACHER, barDuration, bassRoot, chordAt, hz } from '../music/theory.js'
-
-const VOICINGS = {
-  '7': [16, 22, 26, 33],
-  m7: [15, 22, 26, 31],
-  maj7: [16, 23, 26, 31],
-}
+import { barDuration, bassRoot, chordAt, hz } from '../music/theory.js'
 
 const THIRD = { '7': 4, m7: 3, maj7: 4 }
 
@@ -142,10 +136,6 @@ class Engine {
     this.tone(t, dur, hz(midi), 'triangle', level, 900)
   }
 
-  chord(t, dur, root, quality, level = 0.045, type = 'sawtooth', cutoff = 1700) {
-    VOICINGS[quality].forEach((step) => this.tone(t, dur, hz(root + step), type, level, cutoff))
-  }
-
   band(t0, lesson, key, bpm) {
     const beat = 60 / bpm
     const low = bassRoot(key)
@@ -169,7 +159,6 @@ class Engine {
       this.drum(t, 'hat')
       this.drum(t + (beat * 2) / 3, 'hat', 0.6)
       this.bass(t, beat * 0.95, k === 3 && nextRoot !== root ? nextRoot - 1 : root + walk[k])
-      if (k % 2) this.chord(t, beat * 0.45, root, chord.quality)
     }
   }
 
@@ -187,21 +176,18 @@ class Engine {
       this.drum(t, 'kick', 0.18)
       this.bass(t, beat * 0.9, line[k], 0.5)
     }
-    const hits = bar % 2 ? [1 + 2 / 3, 3] : [0, 2 + 2 / 3]
-    hits.forEach((h) => this.chord(tb + h * beat, beat * 0.35, root, chord.quality, 0.05, 'triangle', 2400))
   }
 
-  funk(tb, beat, root, nextRoot, chord) {
+  funk(tb, beat, root) {
     const sixteenth = beat / 4
     for (let k = 0; k < 16; k++) this.drum(tb + k * sixteenth, 'hat', k % 2 ? 0.5 : 1)
     ;[0, 3, 10].forEach((k) => this.drum(tb + k * sixteenth, 'kick'))
     ;[4, 12].forEach((k) => this.drum(tb + k * sixteenth, 'snare'))
     ;[7, 15].forEach((k) => this.drum(tb + k * sixteenth, 'snare', 0.25))
     ;[[0, 0], [3, 12], [6, 0], [10, 10], [11, 12], [14, 7]].forEach(([k, step]) => this.bass(tb + k * sixteenth, sixteenth * 1.6, root + step, 0.6))
-    ;[2, 7, 10, 15].forEach((k) => this.chord(tb + k * sixteenth, sixteenth * 0.9, root, chord.quality, 0.05, 'square', 2600))
   }
 
-  rock(tb, beat, root, nextRoot, chord) {
+  rock(tb, beat, root) {
     for (let k = 0; k < 8; k++) {
       const t = tb + (k * beat) / 2
       this.drum(t, 'hat', k % 2 ? 0.6 : 1)
@@ -209,21 +195,13 @@ class Engine {
     }
     ;[0, 2, 2.5].forEach((k) => this.drum(tb + k * beat, 'kick'))
     ;[1, 3].forEach((k) => this.drum(tb + k * beat, 'snare'))
-    ;[0, 2].forEach((k) => {
-      this.tone(tb + k * beat, beat * 1.8, hz(root + 12), 'sawtooth', 0.06, 1400)
-      this.tone(tb + k * beat, beat * 1.8, hz(root + 19), 'sawtooth', 0.05, 1400)
-    })
   }
 
   lead(event, t0) {
     const t = t0 + event.t
     const freq = hz(event.midi)
-    if (event.who === TEACHER) {
-      this.tone(t, event.dur + 0.18, freq, 'sawtooth', 0.16, 2600, this.leadBus)
-      this.tone(t, event.dur + 0.18, freq * 1.004, 'square', 0.05, 2000, this.leadBus)
-    } else {
-      this.tone(t, event.dur + 0.12, freq, 'triangle', 0.3, 3200)
-    }
+    this.tone(t, event.dur + 0.18, freq, 'sawtooth', 0.16, 2600, this.leadBus)
+    this.tone(t, event.dur + 0.18, freq * 1.004, 'square', 0.05, 2000, this.leadBus)
   }
 
   play(buffer, t0, offset = 0, bus = this.out) {

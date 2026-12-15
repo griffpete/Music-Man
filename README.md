@@ -21,7 +21,7 @@ npm test
 | `/` | Learn: pick a path in the sidebar (Blues, Rock, Jazz, Funk), see unit progress and a Continue button, then a winding circle path per unit with stars, locks and the genre's icon |
 | `/genres` | Every genre as a card with progress, stars, sessions and a jump back in button |
 | `/lesson/:id` | Hunter's note, the scale on the neck, the changes with target notes, and your score history |
-| `/play/:id` | Play-along. Tempo, Hunter on or muted, Record (your guitar plus the band), Jam or Listen, the live note lane, and a full-neck fretboard that lights up the current chord's tones |
+| `/play/:id` | Play-along. The band is just drums and bass for both turns. Hunter's melody plays on top on his turns, shown as a scrolling guitar tab, then the band keeps going alone for yours. Tempo, Hunter on or muted, Record, Jam or Listen, and a fretboard that lights up the current chord's tones |
 | `/score` | Stars and a celebration, your recording to play back or save, grade, XP, scores for each skill, coach tips, the notes from each turn, and a replay of your take |
 | `/progress` | Streak, XP, level, progress by genre, score chart, skill averages, achievements and recent runs |
 | `/studio` | Admin only. Path builder: pick or create a genre (name, tagline, color, photo), drag lessons between units, rename and reorder units, add lessons in place, and preview the path as a new student sees it |

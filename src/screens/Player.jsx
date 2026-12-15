@@ -4,10 +4,9 @@ import { useLessons } from '../state/LessonsContext'
 import { createListener, engine, openMicrophone } from '../audio/engine'
 import { createSegmenter, midiFromSamples } from '../audio/pitch.js'
 import {
-  FEELS, KEY_PC, MODES, STUDENT, TEACHER, barDuration, chordAt, echoLines, formLength, isGoodNote, leadNotes, relative,
-  scoreSession, writeLines,
+  FEELS, MODES, STUDENT, TEACHER, barDuration, chordAt, formLength, isGoodNote, scoreSession, tabLine, writeLines,
 } from '../music/theory.js'
-import NoteLane from '../components/NoteLane'
+import TabLane from '../components/TabLane'
 import BarStrip from '../components/BarStrip'
 import Fretboard from '../components/Fretboard'
 import { BackIcon, MicIcon, PauseIcon, PlayIcon } from '../components/Icons'
@@ -31,6 +30,7 @@ export default function Player() {
   const [tempo, setTempo] = useState(1)
   const [hunterOn, setHunterOn] = useState(true)
   const [listenOnly, setListenOnly] = useState(Boolean(location.state?.listen))
+  const [practiced, setPracticed] = useState(false)
 
   const events = useRef([])
   const frame = useRef(null)
@@ -99,14 +99,8 @@ export default function Player() {
       teacherLines.forEach((e) => engine.lead(e, t0))
     }
 
-    let studentLines = []
-    if (!listenOnly && !listener.current) {
-      studentLines = lesson.mode === 'echo'
-        ? echoLines(lesson, teacherLines, Math.floor(Math.random() * 1e9), { bpm, accuracy: 0.75 + Math.random() * 0.2 })
-        : writeLines(lesson, STUDENT, Math.floor(Math.random() * 1e9), { key, bpm, outsideChance: 0.12 })
-      studentLines.forEach((e) => engine.lead(e, t0))
-    }
-    events.current = [...teacherLines, ...studentLines]
+    events.current = [...teacherLines]
+    setPracticed(false)
 
     let takeUrl = null
     if (!listenOnly && rec && stream.current) {
@@ -125,6 +119,11 @@ export default function Player() {
       if (listenOnly) {
         stop()
         setListenOnly(false)
+        return
+      }
+      if (!listener.current) {
+        stop()
+        setPracticed(true)
         return
       }
       cancelAnimationFrame(frame.current)
@@ -198,7 +197,6 @@ export default function Player() {
 
   if (!lesson) return status === 'loading' ? null : <Navigate to="/" replace />
 
-  const pc = KEY_PC[key]
   const bar = barDuration(bpm)
   const totalBars = lesson.turns.length
   const started = playing && now >= 0
@@ -206,27 +204,44 @@ export default function Player() {
   const pageBars = formLength(lesson) * Math.max(1, Math.round(8 / formLength(lesson)))
   const page = Math.floor(current / pageBars)
   const pages = Math.ceil(totalBars / pageBars)
-  const span = pageBars * bar
-  const base = page * span
   const who = listenOnly ? TEACHER : lesson.turns[current]
 
-  const range = leadNotes(key, lesson.scale)
-  const low = range[0] - 3
-  const high = range[range.length - 1] + 3
-  const toY = (midi) => Math.max(4, Math.min(96, 100 - ((midi - low) / (high - low)) * 100))
   const colorOf = (e) =>
     e.who === TEACHER ? COLORS[TEACHER] : isGoodNote(e.midi, lesson, Math.floor(e.t / bar), key) ? COLORS[STUDENT] : 'var(--outside)'
 
-  const visible = started ? events.current.filter((e) => e.t <= now && e.t >= base && e.t < base + span) : []
-  const notes = visible.map((e) => ({
-    x: ((e.t - base) / span) * 100,
-    y: toY(e.midi),
-    w: Math.max(0.6, (Math.min(e.dur, now - e.t) / span) * 100),
-    color: colorOf(e),
-    fresh: now - e.t < 0.25,
-  }))
-  const guides = []
-  for (let m = low; m <= high; m++) if (relative(m, pc) === 0) guides.push({ y: toY(m), label: key })
+  const view = bar * 2
+  const head = 18
+  const toX = (t) => head + ((t - now) / view) * 100
+  const shown = playing ? now : 0
+  const tabEvents = [TEACHER, STUDENT].flatMap((side) => {
+    const line = events.current.filter((e) => e.who === side && (side === TEACHER || e.t <= now))
+    const spots = tabLine(line, key)
+    return line.map((e, i) => ({ e, i, pos: spots[i] }))
+  })
+  const tabNotes = !playing
+    ? []
+    : tabEvents
+        .filter(({ e, pos }) => pos && toX(e.t) > -4 && toX(e.t) < 104)
+        .map(({ e, i, pos }) => ({
+          id: `${e.who}${i}`,
+          x: toX(e.t),
+          string: pos.string,
+          fret: pos.fret,
+          color: colorOf(e),
+          state: e.t > now ? 'next' : now <= e.t + e.dur + 0.06 ? 'now' : 'done',
+        }))
+  const firstBar = Math.floor((shown - view * 0.2) / bar)
+  const barsInView = Array.from({ length: 4 }, (_, k) => firstBar + k).filter((b) => b >= 0 && b <= totalBars)
+  const tabLines = playing ? barsInView.map((b) => toX(b * bar)).filter((x) => x >= 0 && x <= 100) : []
+  const yours = !playing || listenOnly
+    ? []
+    : barsInView
+        .filter((b) => lesson.turns[b] === STUDENT)
+        .map((b) => {
+          const left = Math.max(0, toX(b * bar))
+          return { bar: b, left, width: Math.min(100, toX((b + 1) * bar)) - left }
+        })
+        .filter((y) => y.width > 0)
 
   const bars = Array.from({ length: pageBars }, (_, i) => {
     const index = page * pageBars + i
@@ -314,7 +329,8 @@ export default function Player() {
           <div className={`turn ${turnClass}`}>{turnLabel}</div>
           <span className="chorus">{page + 1} / {pages}</span>
         </div>
-        <NoteLane notes={notes} guides={guides} head={started ? ((now - base) / span) * 100 : null} bars={pageBars} />
+        <TabLane notes={tabNotes} lines={tabLines} yours={yours} head={head} />
+        {practiced && <p className="muted center">Turn on Use my guitar to get scored.</p>}
         <BarStrip bars={bars} />
       </div>
 
