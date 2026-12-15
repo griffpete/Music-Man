@@ -1,4 +1,4 @@
-import { BARS, TEACHER, barDuration, toMidi } from '../music/theory.js'
+import { TEACHER, barDuration, toMidi } from '../music/theory.js'
 
 export function decimate(buffer) {
   const out = new Float32Array(buffer.length >> 1)
@@ -78,7 +78,7 @@ export function transcribeTeacher(audioBuffer, offset, lesson) {
     if (!isOnset(midi)) continue
     const t = (w - hop) / rate - offset
     const b = Math.floor(t / bar)
-    if (t >= 0 && b < BARS && lesson.turns[b] === TEACHER) events.push({ t, dur: 0.3, midi, who: TEACHER })
+    if (t >= 0 && b < lesson.turns.length && lesson.turns[b] === TEACHER) events.push({ t, dur: 0.3, midi, who: TEACHER })
   }
   for (let i = 0; i < events.length - 1; i++) events[i].dur = Math.min(events[i + 1].t - events[i].t, 0.6)
   return events

@@ -1,4 +1,4 @@
-export default function NoteLane({ notes, guides, head }) {
+export default function NoteLane({ notes, guides, head, bars }) {
   return (
     <div className="lane">
       {guides.map((g, i) => (
@@ -6,8 +6,8 @@ export default function NoteLane({ notes, guides, head }) {
           <span>{g.label}</span>
         </div>
       ))}
-      {Array.from({ length: 11 }, (_, i) => (
-        <div key={`v${i}`} className={`lane-bar${(i + 1) % 4 === 0 ? ' is-strong' : ''}`} style={{ left: `${((i + 1) / 12) * 100}%` }} />
+      {Array.from({ length: bars - 1 }, (_, i) => (
+        <div key={`v${i}`} className={`lane-bar${(i + 1) % 4 === 0 ? ' is-strong' : ''}`} style={{ left: `${((i + 1) / bars) * 100}%` }} />
       ))}
       {notes.map((n, i) => (
         <div

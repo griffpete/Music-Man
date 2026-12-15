@@ -12,33 +12,15 @@ const deviceId = () => {
   return id
 }
 
+const LESSON_FIELDS = ['id', 'title', 'key', 'bpm', 'style', 'form', 'scale', 'trade', 'choruses', 'level', 'path', 'mode', 'notes', 'seed', 'turns', 'backing', 'teacher', 'published']
+
 const toRow = (lesson) => ({
-  id: lesson.id,
-  title: lesson.title,
-  key: lesson.key,
-  bpm: lesson.bpm,
-  style: lesson.style,
-  trade: lesson.trade,
-  seed: lesson.seed,
-  turns: lesson.turns,
-  backing: lesson.backing,
-  teacher: lesson.teacher,
-  published: lesson.published ?? true,
+  ...Object.fromEntries(LESSON_FIELDS.map((field) => [field, lesson[field]])),
   updated_at: new Date().toISOString(),
 })
 
 const fromRow = (row) => ({
-  id: row.id,
-  title: row.title,
-  key: row.key,
-  bpm: row.bpm,
-  style: row.style,
-  trade: row.trade,
-  seed: row.seed,
-  turns: row.turns,
-  backing: row.backing,
-  teacher: row.teacher,
-  published: row.published,
+  ...Object.fromEntries(LESSON_FIELDS.map((field) => [field, row[field]])),
   createdAt: row.created_at,
 })
 
@@ -46,6 +28,13 @@ const fromScoreRow = (row) => ({
   id: row.id,
   lessonId: row.lesson_id,
   percent: row.percent,
+  overall: row.overall ?? row.percent,
+  grade: row.grade,
+  xp: row.xp ?? 0,
+  breakdown: row.breakdown || {},
+  seconds: row.seconds ?? 0,
+  key: row.key,
+  bpm: row.bpm,
   total: row.total,
   good: row.good,
   best: row.best,
@@ -86,7 +75,22 @@ export function createSupabaseStore(url, anonKey) {
       const row = check(
         await supabase
           .from('scores')
-          .insert({ device_id: deviceId(), lesson_id: score.lessonId, percent: score.percent, total: score.total, good: score.good, best: score.best, turns: score.turns })
+          .insert({
+            device_id: deviceId(),
+            lesson_id: score.lessonId,
+            percent: score.percent,
+            overall: score.overall,
+            grade: score.grade,
+            xp: score.xp,
+            breakdown: score.breakdown,
+            seconds: score.seconds,
+            key: score.key,
+            bpm: score.bpm,
+            total: score.total,
+            good: score.good,
+            best: score.best,
+            turns: score.turns,
+          })
           .select()
           .single(),
       )

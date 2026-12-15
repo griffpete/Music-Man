@@ -14,7 +14,7 @@ create table if not exists public.lessons (
   title text not null default '',
   key text not null default 'A',
   bpm integer not null default 90 check (bpm between 40 and 240),
-  style text not null default 'Blues',
+  style text not null default 'shuffle',
   trade integer not null default 4,
   seed integer not null default 1,
   turns jsonb not null default '[]'::jsonb,
@@ -26,6 +26,14 @@ create table if not exists public.lessons (
 );
 
 alter table public.lessons drop column if exists created_by;
+alter table public.lessons add column if not exists form text not null default 'blues12';
+alter table public.lessons add column if not exists scale text not null default 'minorBlues';
+alter table public.lessons add column if not exists choruses integer not null default 2;
+alter table public.lessons add column if not exists level integer not null default 1;
+alter table public.lessons add column if not exists path text not null default 'blues';
+alter table public.lessons add column if not exists mode text not null default 'trade';
+alter table public.lessons add column if not exists notes text not null default '';
+update public.lessons set style = case style when 'Blues' then 'shuffle' when 'Jazz' then 'swing' when 'Gospel' then 'shuffle' when 'Funk' then 'funk' else style end;
 
 create table if not exists public.scores (
   id uuid primary key default gen_random_uuid(),
@@ -41,6 +49,13 @@ create table if not exists public.scores (
 
 alter table public.scores add column if not exists device_id text;
 alter table public.scores drop column if exists user_id;
+alter table public.scores add column if not exists overall integer;
+alter table public.scores add column if not exists grade text;
+alter table public.scores add column if not exists xp integer not null default 0;
+alter table public.scores add column if not exists breakdown jsonb not null default '{}'::jsonb;
+alter table public.scores add column if not exists seconds integer not null default 0;
+alter table public.scores add column if not exists key text;
+alter table public.scores add column if not exists bpm integer;
 drop index if exists public.scores_user_lesson;
 create index if not exists scores_device_lesson on public.scores (device_id, lesson_id);
 
@@ -76,9 +91,29 @@ create policy "demo update audio" on storage.objects
 create policy "demo delete audio" on storage.objects
   for delete to anon, authenticated using (bucket_id = 'audio');
 
-insert into public.lessons (id, title, key, bpm, style, trade, seed, turns, created_at) values
-  ('shuffle-in-a', 'Shuffle in A', 'A', 96, 'Blues', 4, 101, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, '2026-12-01T00:00:00.000Z'::timestamptz),
-  ('texas-strut', 'Texas strut', 'E', 116, 'Blues', 2, 118, '["T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y"]'::jsonb, '2026-12-01T00:01:00.000Z'::timestamptz),
-  ('late-night', 'Late night', 'C', 72, 'Jazz', 4, 135, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, '2026-12-01T00:02:00.000Z'::timestamptz),
-  ('sunday-turn', 'Sunday turn', 'G', 84, 'Gospel', 8, 152, '["T","T","T","T","T","T","T","T","Y","Y","Y","Y","Y","Y","Y","Y","T","T","T","T","T","T","T","T"]'::jsonb, '2026-12-01T00:03:00.000Z'::timestamptz)
-on conflict (id) do nothing;
+insert into public.lessons (id, title, key, bpm, style, form, scale, trade, choruses, level, path, mode, notes, seed, turns, published, created_at) values
+  ('shuffle-in-a', 'Shuffle in A', 'A', 96, 'shuffle', 'blues12', 'minorBlues', 4, 2, 1, 'blues', 'trade', 'Five notes, one box. Answer me with short phrases and land on A when your turn ends.', 101, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, true, '2026-12-01T00:00:00.000Z'::timestamptz),
+  ('echo-the-master', 'Echo the master', 'A', 84, 'shuffle', 'blues12', 'minorPent', 2, 2, 1, 'blues', 'echo', 'I play two bars, you play them back. Ears first, fingers second.', 118, '["T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y"]'::jsonb, true, '2026-12-01T00:01:00.000Z'::timestamptz),
+  ('texas-strut', 'Texas strut', 'E', 116, 'shuffle', 'blues12', 'minorBlues', 2, 2, 2, 'blues', 'trade', 'Quick trades. Grab one idea from my two bars and bend it your way.', 135, '["T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y"]'::jsonb, true, '2026-12-01T00:02:00.000Z'::timestamptz),
+  ('sweet-side', 'Sweet side', 'G', 84, 'shuffle', 'blues12', 'majorBlues', 4, 2, 2, 'blues', 'trade', 'Major blues. Lean on the 6th and slide into the 3rd for that sweet sound.', 152, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, true, '2026-12-01T00:03:00.000Z'::timestamptz),
+  ('highway', 'Highway', 'A', 128, 'rock', 'blues12', 'minorPent', 4, 2, 1, 'groove', 'trade', 'Big, simple, loud. Bend into the root and hold it.', 169, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, true, '2026-12-01T00:04:00.000Z'::timestamptz),
+  ('pocket-check', 'Pocket check', 'E', 98, 'funk', 'vamp', 'dorian', 2, 4, 2, 'groove', 'trade', 'Funk is rhythm first. Short, percussive notes, right in the pocket.', 186, '["T","T","Y","Y","T","T","Y","Y","T","T","Y","Y","T","T","Y","Y"]'::jsonb, true, '2026-12-01T00:05:00.000Z'::timestamptz),
+  ('late-night', 'Late night', 'C', 120, 'swing', 'jazzBlues', 'mixolydian', 4, 2, 3, 'jazz', 'trade', 'Jazz blues. Hit the 3rd of every chord the moment it changes.', 203, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, true, '2026-12-01T00:06:00.000Z'::timestamptz),
+  ('minor-mood', 'Minor mood', 'D', 132, 'swing', 'minorBlues', 'dorian', 4, 2, 3, 'jazz', 'trade', 'Minor blues. The 6th of dorian is your secret color.', 220, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, true, '2026-12-01T00:07:00.000Z'::timestamptz),
+  ('two-five-one', 'Two five one', 'Bb', 140, 'swing', 'iiVI', 'major', 4, 3, 4, 'jazz', 'trade', 'Outline each chord. Target the 3rds: Eb over Cm7, A over F7, D over Bbmaj7.', 237, '["T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y","T","T","T","T","Y","Y","Y","Y"]'::jsonb, true, '2026-12-01T00:08:00.000Z'::timestamptz)
+on conflict (id) do update set
+  title = excluded.title,
+  key = excluded.key,
+  bpm = excluded.bpm,
+  style = excluded.style,
+  form = excluded.form,
+  scale = excluded.scale,
+  trade = excluded.trade,
+  choruses = excluded.choruses,
+  level = excluded.level,
+  path = excluded.path,
+  mode = excluded.mode,
+  notes = excluded.notes,
+  seed = excluded.seed,
+  turns = excluded.turns,
+  published = excluded.published;

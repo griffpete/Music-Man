@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
 import { engine, openMicrophone } from '../audio/engine'
 import { peaksOf, transcribeTeacher } from '../audio/pitch'
-import { BARS, FEELS, KEYS, STUDENT, TEACHER, barDuration, chordName, makeTurns } from '../music/theory.js'
+import { FEELS, FORMS, KEYS, MODES, PATHS, SCALES, STUDENT, TEACHER, barDuration, chordAt, makeTurns, normalizeLesson } from '../music/theory.js'
+import { LevelDots } from '../components/Bits'
 import { blankLesson } from '../music/seedLessons'
 import AudioLane from '../components/AudioLane'
 import { PlayIcon, PlusIcon, TrashIcon } from '../components/Icons'
@@ -114,11 +115,11 @@ export default function Studio() {
     const t0 = startedAt + 0.2 + bar
     const offset = t0 - startedAt
     engine.countIn(t0, draft.bpm)
-    if (lane === 'backing') engine.click(t0, draft.bpm)
+    if (lane === 'backing') engine.click(t0, draft.bpm, draft.turns.length)
     else if (draft.backing.audioId) {
       const { backing } = await loadLessonAudio(draft)
       if (backing) engine.play(backing, t0, draft.backing.offset)
-    } else engine.band(t0, draft.key, draft.bpm)
+    } else engine.band(t0, draft, draft.key, draft.bpm)
 
     mediaRecorder.onstop = async () => {
       stream.getTracks().forEach((track) => track.stop())
@@ -136,7 +137,7 @@ export default function Studio() {
       setBusy(false)
     }
     recorder.current = mediaRecorder
-    timer.current = setTimeout(stopRecording, (offset + BARS * bar + 0.4) * 1000)
+    timer.current = setTimeout(stopRecording, (offset + draft.turns.length * bar + 0.4) * 1000)
     setRecording(lane)
     say(lane === 'backing' ? 'Recording to a click. Headphones on.' : 'Recording over the band. Headphones on.')
   }
@@ -147,12 +148,12 @@ export default function Studio() {
     navigate('/play/preview', { state: { from: `/studio/${draft.id}` } })
   }
 
-  const publish = async () => {
+  const save = (published) => async () => {
     setBusy(true)
     try {
-      const saved = await saveLesson(draft)
+      const saved = await saveLesson({ ...draft, published })
       setDraft(null)
-      navigate('/', { state: { fresh: saved.id } })
+      navigate(published ? `/lesson/${saved.id}` : '/studio', { state: { fresh: saved.id } })
     } catch {
       say('Could not publish. Check the storage connection.', true)
       setBusy(false)
@@ -169,6 +170,12 @@ export default function Studio() {
     setDraft(null)
     navigate('/studio')
   }
+
+  const reshape = (patch) => setDraft((d) => {
+    const next = { ...d, ...patch }
+    const total = FORMS[next.form].bars.length * next.choruses
+    return normalizeLesson({ ...next, trade: next.trade || 4, turns: makeTurns(next.trade || 4, total) })
+  })
 
   const toggleBar = (index) => {
     const turns = [...draft.turns]
@@ -195,7 +202,7 @@ export default function Studio() {
             <b>{lesson.key}</b>
             <span>
               {lesson.title}
-              <small className="muted">{lesson.bpm} bpm · {lesson.style}</small>
+              <small className="muted">{lesson.published ? `${lesson.bpm} bpm · ${FEELS[lesson.style].name}` : 'Draft'}</small>
             </span>
           </button>
         ))}
@@ -214,7 +221,7 @@ export default function Studio() {
             <div className="fields">
               <div className="field">
                 <span className="field-label">Key</span>
-                <div className="chips">
+                <div className="chips key-grid">
                   {KEYS.map((key) => (
                     <button key={key} type="button" className={`chip is-key lift${draft.key === key ? ' is-on' : ''}`} onClick={() => update({ key })}>{key}</button>
                   ))}
@@ -223,30 +230,45 @@ export default function Studio() {
               <div className="field">
                 <span className="field-label">Tempo</span>
                 <div className="tempo">
-                  <input type="range" min="60" max="160" value={draft.bpm} aria-label="Tempo" onChange={(e) => update({ bpm: Number(e.target.value) })} />
+                  <input type="range" min="50" max="220" value={draft.bpm} aria-label="Tempo" onChange={(e) => update({ bpm: Number(e.target.value) })} />
                   <strong>{draft.bpm}</strong>
                 </div>
-              </div>
-              <div className="field">
-                <span className="field-label">Feel</span>
+                <span className="field-label">Level</span>
                 <div className="chips">
-                  {FEELS.map((style) => (
-                    <button key={style} type="button" className={`chip lift${draft.style === style ? ' is-on' : ''}`} onClick={() => update({ style })}>{style}</button>
+                  {[1, 2, 3, 4, 5].map((level) => (
+                    <button key={level} type="button" className={`chip lift${draft.level === level ? ' is-on' : ''}`} onClick={() => update({ level })}>{level}</button>
                   ))}
                 </div>
               </div>
             </div>
 
+            <div className="fields">
+              <Choice label="Form" options={FORMS} value={draft.form} onPick={(form) => reshape({ form })} />
+              <Choice label="Feel" options={FEELS} value={draft.style} onPick={(style) => update({ style })} />
+              <Choice label="Scale" options={SCALES} value={draft.scale} onPick={(scale) => update({ scale })} />
+              <Choice label="Mode" options={MODES} value={draft.mode} onPick={(mode) => update({ mode })} />
+              <Choice label="Path" options={Object.fromEntries(PATHS.map((p) => [p.id, p]))} value={draft.path} onPick={(path) => update({ path })} />
+            </div>
+
+            <label className="field">
+              <span className="field-label">Note to students</span>
+              <textarea className="text-area" rows={2} value={draft.notes} placeholder="What should they listen for?" onChange={(e) => update({ notes: e.target.value })} />
+            </label>
+
             <div className="field">
               <div className="section-head">
                 <span className="field-label">Who plays when</span>
                 <div className="chips">
-                  {[2, 4, 8].map((size) => (
-                    <button key={size} type="button" className={`chip lift${draft.trade === size ? ' is-on' : ''}`} onClick={() => update({ trade: size, turns: makeTurns(size) })}>Trade {size}s</button>
+                  {[1, 2, 3, 4, 5, 6].map((count) => (
+                    <button key={count} type="button" className={`chip lift${draft.choruses === count ? ' is-on' : ''}`} aria-label={`${count} choruses`} onClick={() => reshape({ choruses: count })}>{count}×</button>
+                  ))}
+                  <span className="divider" />
+                  {[1, 2, 4, 8].map((size) => (
+                    <button key={size} type="button" className={`chip lift${draft.trade === size ? ' is-on' : ''}`} onClick={() => reshape({ trade: size })}>Trade {size}s</button>
                   ))}
                 </div>
               </div>
-              <div className="turn-map">
+              <div className="turn-map" style={{ gridTemplateColumns: `repeat(${Math.min(12, FORMS[draft.form].bars.length)}, minmax(0, 1fr))` }}>
                 {draft.turns.map((who, i) => (
                   <button
                     key={i}
@@ -256,9 +278,13 @@ export default function Studio() {
                     style={{ background: who === TEACHER ? 'var(--teacher)' : 'var(--student)' }}
                     onClick={() => toggleBar(i)}
                   >
-                    {chordName(draft.key, i).replace('7', '')}
+                    {chordAt(draft, i).name}
                   </button>
                 ))}
+              </div>
+              <div className="meta-row">
+                <LevelDots level={draft.level} />
+                <span className="muted">{draft.turns.length} bars · {Math.round((draft.turns.length * barDuration(draft.bpm)) / 6) / 10} min</span>
               </div>
             </div>
 
@@ -299,12 +325,26 @@ export default function Studio() {
                   <PlayIcon size={14} />
                   Try it
                 </button>
-                <button type="button" className="pill is-primary lift" onClick={publish} disabled={locked}>Publish</button>
+                <button type="button" className="pill lift" onClick={save(false)} disabled={locked}>Save draft</button>
+                <button type="button" className="pill is-primary lift" onClick={save(true)} disabled={locked}>Publish</button>
               </div>
             </div>
           </div>
         )}
       </div>
     </section>
+  )
+}
+
+function Choice({ label, options, value, onPick }) {
+  return (
+    <div className="field">
+      <span className="field-label">{label}</span>
+      <div className="chips">
+        {Object.entries(options).map(([id, option]) => (
+          <button key={id} type="button" className={`chip lift${value === id ? ' is-on' : ''}`} onClick={() => onPick(id)}>{option.name}</button>
+        ))}
+      </div>
+    </div>
   )
 }

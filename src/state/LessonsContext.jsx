@@ -3,9 +3,10 @@ import { store } from '../storage'
 import { engine } from '../audio/engine'
 import { transcribeTeacher } from '../audio/pitch.js'
 import { seedLessons } from '../music/seedLessons.js'
+import { normalizeLesson } from '../music/theory.js'
 
 const LessonsContext = createContext(null)
-const SEEDED_KEY = `fours-seeded-${store.name}`
+const SEEDED_KEY = `jam-seeded-v2-${store.name}`
 
 const newestFirst = (list) =>
   [...list].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
@@ -20,12 +21,13 @@ export function LessonsProvider({ children }) {
   const loadLessons = useCallback(async () => {
     try {
       let list = await store.listLessons()
-      if (!list.length && store.name === 'browser' && !localStorage.getItem(SEEDED_KEY)) {
-        list = seedLessons()
-        await Promise.all(list.map((lesson) => store.saveLesson(lesson)))
+      if (store.name === 'browser' && !localStorage.getItem(SEEDED_KEY)) {
+        const seeds = seedLessons()
+        await Promise.all(seeds.map((lesson) => store.saveLesson(lesson)))
         localStorage.setItem(SEEDED_KEY, '1')
+        list = [...list.filter((l) => !seeds.some((seed) => seed.id === l.id)), ...seeds]
       }
-      setLessons(newestFirst(list))
+      setLessons(newestFirst(list.map(normalizeLesson)))
       setStatus('ready')
     } catch {
       setLessons(newestFirst(seedLessons()))
@@ -63,7 +65,7 @@ export function LessonsProvider({ children }) {
 
   const finalize = useCallback(
     async (lesson) => {
-      const done = { ...lesson, title: lesson.title.trim() || 'Untitled lesson' }
+      const done = normalizeLesson({ ...lesson, title: lesson.title.trim() || 'Untitled lesson' })
       if (done.teacher.audioId) {
         const buffer = await getBuffer(done.teacher.audioId)
         done.teacher = { ...done.teacher, events: transcribeTeacher(buffer, done.teacher.offset || 0, done) }
@@ -75,7 +77,7 @@ export function LessonsProvider({ children }) {
 
   const saveLesson = useCallback(
     async (lesson) => {
-      const done = await finalize({ ...lesson, published: true, createdAt: lesson.createdAt || new Date().toISOString() })
+      const done = await finalize({ ...lesson, createdAt: lesson.createdAt || new Date().toISOString() })
       await store.saveLesson(done)
       setLessons((list) => newestFirst([done, ...list.filter((l) => l.id !== done.id)]))
       return done
@@ -89,10 +91,25 @@ export function LessonsProvider({ children }) {
   }, [])
 
   const recordScore = useCallback(
-    async (lessonId, result) => {
+    async (lessonId, result, context) => {
       if (!lessons.some((l) => l.id === lessonId)) return
       try {
-        const saved = await store.saveScore({ lessonId, ...result })
+        const saved = await store.saveScore({
+          lessonId,
+          percent: result.percent,
+          overall: result.overall,
+          grade: result.grade,
+          xp: result.xp,
+          breakdown: result.dims,
+          seconds: context.seconds,
+          key: context.key,
+          bpm: context.bpm,
+          total: result.total,
+          good: result.good,
+          best: result.best,
+          turns: result.turns.map(({ label, percent }) => ({ label, percent })),
+          createdAt: new Date().toISOString(),
+        })
         setScores((list) => [saved, ...list])
       } catch {
         return
@@ -104,7 +121,7 @@ export function LessonsProvider({ children }) {
   const bestScores = useMemo(() => {
     const best = {}
     scores.forEach((s) => {
-      best[s.lessonId] = Math.max(best[s.lessonId] ?? 0, s.percent)
+      best[s.lessonId] = Math.max(best[s.lessonId] ?? 0, s.overall ?? s.percent)
     })
     return best
   }, [scores])
@@ -112,9 +129,9 @@ export function LessonsProvider({ children }) {
   const value = useMemo(
     () => ({
       lessons, status, draft, setDraft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize,
-      recordScore, bestScores, backend: store.name,
+      scores, recordScore, bestScores, backend: store.name,
     }),
-    [lessons, status, draft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, recordScore, bestScores],
+    [lessons, status, draft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, scores, recordScore, bestScores],
   )
 
   return <LessonsContext.Provider value={value}>{children}</LessonsContext.Provider>

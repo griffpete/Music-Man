@@ -1,51 +1,109 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BARS, chordName, inKey, leadNotes, makeTurns, scoreSession, turnRanges, writeLines } from '../src/music/theory.js'
+import {
+  FORMS, chordAt, echoLines, gradeFor, isGoodNote, leadNotes, makeTurns, normalizeLesson, practiceStats, scoreSession, totalBars,
+  turnRanges, writeLines,
+} from '../src/music/theory.js'
+import { seedLessons } from '../src/music/seedLessons.js'
 import { midiFromSamples } from '../src/audio/pitch.js'
 
-const lesson = { key: 'A', bpm: 96, seed: 7, turns: makeTurns(4) }
+const lesson = normalizeLesson({ id: 'x', key: 'A', bpm: 96, seed: 7, style: 'shuffle', form: 'blues12', scale: 'minorBlues', trade: 4, choruses: 2 })
+const bar = 240 / lesson.bpm
+
+test('legacy lessons are upgraded', () => {
+  const old = normalizeLesson({ id: 'o', key: 'A', bpm: 90, style: 'Jazz', turns: makeTurns(4, 24) })
+  assert.equal(old.style, 'swing')
+  assert.equal(old.form, 'blues12')
+  assert.equal(old.turns.length, 24)
+  assert.equal(old.mode, 'trade')
+})
+
+test('every seed lesson is valid', () => {
+  seedLessons().forEach((l) => {
+    assert.equal(l.turns.length, totalBars(l))
+    assert.ok(FORMS[l.form])
+  })
+})
 
 test('trading fours alternates every four bars', () => {
-  assert.equal(lesson.turns.length, BARS)
-  assert.deepEqual(lesson.turns.slice(0, 8).join(''), 'TTTTYYYY')
+  assert.equal(lesson.turns.slice(0, 8).join(''), 'TTTTYYYY')
   assert.equal(turnRanges(lesson.turns, 'Y').length, 3)
 })
 
-test('chords follow a twelve bar blues', () => {
-  assert.equal(chordName('A', 0), 'A7')
-  assert.equal(chordName('A', 4), 'D7')
-  assert.equal(chordName('A', 8), 'E7')
-  assert.equal(chordName('Bb', 8), 'F7')
+test('chords follow each form', () => {
+  assert.equal(chordAt(lesson, 4).name, 'D7')
+  assert.equal(chordAt(lesson, 8).name, 'E7')
+  const iiVI = normalizeLesson({ ...lesson, key: 'Bb', form: 'iiVI', choruses: 3 })
+  assert.deepEqual([0, 1, 2].map((b) => chordAt(iiVI, b).name), ['Cm7', 'F7', 'Bbmaj7'])
+  assert.equal(chordAt(normalizeLesson({ ...lesson, form: 'minorBlues' }), 0).name, 'Am7')
 })
 
-test('teacher lines stay in the blues scale and only in teacher bars', () => {
+test('generated lines stay in the scale and in their own bars', () => {
   const events = writeLines(lesson, 'T', lesson.seed)
-  const bar = 240 / lesson.bpm
   assert.ok(events.length > 20)
   events.forEach((e) => {
-    assert.ok(leadNotes('A').includes(e.midi))
+    assert.ok(leadNotes('A', 'minorBlues').includes(e.midi))
     assert.equal(lesson.turns[Math.floor(e.t / bar)], 'T')
   })
   assert.deepEqual(writeLines(lesson, 'T', lesson.seed), events)
+  const every = writeLines(lesson, 'T', 3, { everyBar: true })
+  assert.ok(every.some((e) => lesson.turns[Math.floor(e.t / bar)] === 'Y'))
 })
 
-test('scoring counts notes in key per turn', () => {
-  const bar = 240 / lesson.bpm
-  const events = [
-    { t: 4 * bar, dur: 0.2, midi: 69, who: 'Y' },
-    { t: 4 * bar + 0.5, dur: 0.2, midi: 72, who: 'Y' },
-    { t: 4 * bar + 1, dur: 0.2, midi: 70, who: 'Y' },
-    { t: 12 * bar, dur: 0.2, midi: 76, who: 'Y' },
-  ]
-  const result = scoreSession(lesson, events)
-  assert.equal(result.total, 4)
-  assert.equal(result.good, 3)
-  assert.equal(result.best, 2)
-  assert.equal(result.percent, 75)
-  assert.equal(result.turns[0].percent, 67)
-  assert.equal(result.turns[1].percent, 100)
-  assert.equal(result.turns[2].percent, null)
-  assert.ok(inKey(69, 9) && !inKey(70, 9))
+test('transposed lines follow the new key', () => {
+  const events = writeLines(lesson, 'T', 5, { key: 'C', bpm: 80 })
+  events.forEach((e) => assert.ok(leadNotes('C', 'minorBlues').includes(e.midi)))
+})
+
+test('a clean generated student scores well on every dimension', () => {
+  const teacher = writeLines(lesson, 'T', 1)
+  const student = writeLines(lesson, 'Y', 2)
+  const result = scoreSession(lesson, [...teacher, ...student])
+  assert.equal(result.dims.notes, 100)
+  assert.equal(result.dims.timing, 100)
+  assert.ok(result.dims.chordTones >= 80)
+  assert.ok(result.overall >= 80)
+  assert.ok(['S', 'A', 'B'].includes(result.grade))
+  assert.ok(result.tips.length >= 1)
+})
+
+test('wrong notes lower note choice and produce a tip', () => {
+  const student = [0, 1, 2, 3].map((k) => ({ t: 4 * bar + k * (bar / 4), dur: 0.2, midi: 70, who: 'Y' }))
+  const result = scoreSession(lesson, student)
+  assert.equal(result.dims.notes, 0)
+  assert.ok(result.tips.some((t) => t.includes('Bb')))
+  assert.ok(!isGoodNote(70, lesson, 4))
+})
+
+test('echo mode rewards playing the line back', () => {
+  const echo = normalizeLesson({ ...lesson, mode: 'echo', trade: 2, turns: makeTurns(2, 24) })
+  const teacher = writeLines(echo, 'T', 9)
+  const perfect = scoreSession(echo, [...teacher, ...echoLines(echo, teacher, 1, { accuracy: 1 })])
+  const sloppy = scoreSession(echo, [...teacher, ...echoLines(echo, teacher, 1, { accuracy: 0.3 })])
+  assert.equal(perfect.dims.echo, 100)
+  assert.ok(sloppy.dims.echo < perfect.dims.echo)
+})
+
+test('no notes means no grade', () => {
+  const result = scoreSession(lesson, [])
+  assert.equal(result.overall, 0)
+  assert.equal(result.grade, '–')
+})
+
+test('grades and practice stats', () => {
+  assert.equal(gradeFor(96), 'S')
+  assert.equal(gradeFor(70), 'C')
+  const today = new Date('2026-12-15T12:00:00')
+  const day = (d) => new Date(`2026-12-${d}T10:00:00`).toISOString()
+  const stats = practiceStats([
+    { createdAt: day(15), seconds: 120, overall: 80, xp: 10, breakdown: { notes: 90 } },
+    { createdAt: day(14), seconds: 60, overall: 60, xp: 5, breakdown: { notes: 70 } },
+    { createdAt: day(12), seconds: 60, overall: 70, xp: 5, breakdown: { notes: 50 } },
+  ], today)
+  assert.equal(stats.streak, 2)
+  assert.equal(stats.minutes, 4)
+  assert.equal(stats.xp, 20)
+  assert.equal(stats.skills.find((s) => s.id === 'notes').value, 70)
 })
 
 test('pitch detection finds guitar range notes', () => {

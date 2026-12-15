@@ -1,7 +1,12 @@
-import { BARS, BLUES_FORM, TEACHER, barDuration, bassRoot, hz } from '../music/theory.js'
+import { TEACHER, barDuration, bassRoot, chordAt, hz } from '../music/theory.js'
 
-const WALK = [0, 4, 7, 9]
-const VOICING = [16, 22, 26, 31]
+const VOICINGS = {
+  '7': [16, 22, 26, 33],
+  m7: [15, 22, 26, 31],
+  maj7: [16, 23, 26, 31],
+}
+
+const THIRD = { '7': 4, m7: 3, maj7: 4 }
 
 class Engine {
   get ctx() {
@@ -28,6 +33,8 @@ class Engine {
     this.compressor = ctx.createDynamicsCompressor()
     this.out.connect(this.compressor)
     this.compressor.connect(ctx.destination)
+    this.leadBus = ctx.createGain()
+    this.leadBus.connect(this.out)
     this.sources = []
   }
 
@@ -51,7 +58,7 @@ class Engine {
     return this.ctx.decodeAudioData(arrayBuffer)
   }
 
-  tone(t, dur, freq, type, gain, cutoff) {
+  tone(t, dur, freq, type, gain, cutoff, bus = this.out) {
     const ctx = this.ctx
     const osc = ctx.createOscillator()
     const filter = ctx.createBiquadFilter()
@@ -65,7 +72,7 @@ class Engine {
     amp.gain.exponentialRampToValueAtTime(0.0008, t + dur)
     osc.connect(filter)
     filter.connect(amp)
-    amp.connect(this.out)
+    amp.connect(bus)
     osc.start(t)
     osc.stop(t + dur + 0.05)
   }
@@ -85,19 +92,23 @@ class Engine {
       osc.stop(t + 0.35)
       return
     }
-    const snare = kind === 'snare'
+    const shapes = {
+      snare: { type: 'bandpass', freq: 1900, gain: 0.42, length: 0.16 },
+      hat: { type: 'highpass', freq: 7500, gain: 0.16, length: 0.045 },
+      ride: { type: 'highpass', freq: 5200, gain: 0.09, length: 0.32 },
+    }
+    const shape = shapes[kind]
     const source = ctx.createBufferSource()
     const filter = ctx.createBiquadFilter()
-    const length = snare ? 0.16 : 0.045
     source.buffer = this.noise
-    filter.type = snare ? 'bandpass' : 'highpass'
-    filter.frequency.value = snare ? 1900 : 7500
-    amp.gain.setValueAtTime((snare ? 0.42 : 0.16) * level, t)
-    amp.gain.exponentialRampToValueAtTime(0.001, t + length)
+    filter.type = shape.type
+    filter.frequency.value = shape.freq
+    amp.gain.setValueAtTime(shape.gain * level, t)
+    amp.gain.exponentialRampToValueAtTime(0.001, t + shape.length)
     source.connect(filter)
     filter.connect(amp)
     source.start(t, Math.random() * 0.5)
-    source.stop(t + length + 0.02)
+    source.stop(t + shape.length + 0.02)
   }
 
   countIn(t0, bpm) {
@@ -105,46 +116,109 @@ class Engine {
     for (let k = 0; k < 4; k++) this.drum(t0 - bar + (k * bar) / 4, 'hat', 2.2)
   }
 
-  click(t0, bpm) {
+  click(t0, bpm, bars) {
     const beat = barDuration(bpm) / 4
-    for (let k = 0; k < BARS * 4; k++) this.drum(t0 + k * beat, 'hat', k % 4 ? 0.8 : 1.8)
+    for (let k = 0; k < bars * 4; k++) this.drum(t0 + k * beat, 'hat', k % 4 ? 0.8 : 1.8)
   }
 
-  band(t0, key, bpm) {
+  bass(t, dur, midi, level = 0.55) {
+    this.tone(t, dur, hz(midi), 'triangle', level, 900)
+  }
+
+  chord(t, dur, root, quality, level = 0.045, type = 'sawtooth', cutoff = 1700) {
+    VOICINGS[quality].forEach((step) => this.tone(t, dur, hz(root + step), type, level, cutoff))
+  }
+
+  band(t0, lesson, key, bpm) {
     const beat = 60 / bpm
-    const root = bassRoot(key)
-    for (let b = 0; b < BARS; b++) {
-      const chord = root + BLUES_FORM[b % 12]
-      const next = root + BLUES_FORM[(b + 1) % 12]
-      for (let k = 0; k < 4; k++) {
-        const t = t0 + (b * 4 + k) * beat
-        this.drum(t, k % 2 ? 'snare' : 'kick')
-        this.drum(t, 'hat')
-        this.drum(t + (beat * 2) / 3, 'hat', 0.6)
-        const bass = k === 3 && next !== chord ? next - 1 : chord + WALK[k]
-        this.tone(t, beat * 0.95, hz(bass), 'triangle', 0.55, 900)
-        if (k % 2) VOICING.forEach((step) => this.tone(t, beat * 0.45, hz(chord + step), 'sawtooth', 0.045, 1700))
-      }
+    const low = bassRoot(key)
+    const bars = lesson.turns.length
+    for (let b = 0; b < bars; b++) {
+      const chord = chordAt(lesson, b, key)
+      const next = chordAt(lesson, b + 1, key)
+      const fold = (m) => (m > low + 9 ? m - 12 : m)
+      const root = fold(low + chord.offset)
+      const nextRoot = fold(low + next.offset)
+      const tb = t0 + b * 4 * beat
+      this[lesson.style](tb, beat, root, nextRoot, chord, b)
     }
+  }
+
+  shuffle(tb, beat, root, nextRoot, chord) {
+    const walk = [0, THIRD[chord.quality], 7, 9]
+    for (let k = 0; k < 4; k++) {
+      const t = tb + k * beat
+      this.drum(t, k % 2 ? 'snare' : 'kick')
+      this.drum(t, 'hat')
+      this.drum(t + (beat * 2) / 3, 'hat', 0.6)
+      this.bass(t, beat * 0.95, k === 3 && nextRoot !== root ? nextRoot - 1 : root + walk[k])
+      if (k % 2) this.chord(t, beat * 0.45, root, chord.quality)
+    }
+  }
+
+  swing(tb, beat, root, nextRoot, chord, bar) {
+    const swung = (beat * 2) / 3
+    const third = THIRD[chord.quality]
+    const line = [root, root + third, root + 7, nextRoot + (bar % 2 ? 1 : -1)]
+    for (let k = 0; k < 4; k++) {
+      const t = tb + k * beat
+      this.drum(t, 'ride', k % 2 ? 1 : 1.2)
+      if (k % 2) {
+        this.drum(t + swung, 'ride', 0.7)
+        this.drum(t, 'hat', 0.9)
+      }
+      this.drum(t, 'kick', 0.18)
+      this.bass(t, beat * 0.9, line[k], 0.5)
+    }
+    const hits = bar % 2 ? [1 + 2 / 3, 3] : [0, 2 + 2 / 3]
+    hits.forEach((h) => this.chord(tb + h * beat, beat * 0.35, root, chord.quality, 0.05, 'triangle', 2400))
+  }
+
+  funk(tb, beat, root, nextRoot, chord) {
+    const sixteenth = beat / 4
+    for (let k = 0; k < 16; k++) this.drum(tb + k * sixteenth, 'hat', k % 2 ? 0.5 : 1)
+    ;[0, 3, 10].forEach((k) => this.drum(tb + k * sixteenth, 'kick'))
+    ;[4, 12].forEach((k) => this.drum(tb + k * sixteenth, 'snare'))
+    ;[7, 15].forEach((k) => this.drum(tb + k * sixteenth, 'snare', 0.25))
+    ;[[0, 0], [3, 12], [6, 0], [10, 10], [11, 12], [14, 7]].forEach(([k, step]) => this.bass(tb + k * sixteenth, sixteenth * 1.6, root + step, 0.6))
+    ;[2, 7, 10, 15].forEach((k) => this.chord(tb + k * sixteenth, sixteenth * 0.9, root, chord.quality, 0.05, 'square', 2600))
+  }
+
+  rock(tb, beat, root, nextRoot, chord) {
+    for (let k = 0; k < 8; k++) {
+      const t = tb + (k * beat) / 2
+      this.drum(t, 'hat', k % 2 ? 0.6 : 1)
+      this.bass(t, beat * 0.45, root, 0.6)
+    }
+    ;[0, 2, 2.5].forEach((k) => this.drum(tb + k * beat, 'kick'))
+    ;[1, 3].forEach((k) => this.drum(tb + k * beat, 'snare'))
+    ;[0, 2].forEach((k) => {
+      this.tone(tb + k * beat, beat * 1.8, hz(root + 12), 'sawtooth', 0.06, 1400)
+      this.tone(tb + k * beat, beat * 1.8, hz(root + 19), 'sawtooth', 0.05, 1400)
+    })
   }
 
   lead(event, t0) {
     const t = t0 + event.t
     const freq = hz(event.midi)
     if (event.who === TEACHER) {
-      this.tone(t, event.dur + 0.18, freq, 'sawtooth', 0.16, 2600)
-      this.tone(t, event.dur + 0.18, freq * 1.004, 'square', 0.05, 2000)
+      this.tone(t, event.dur + 0.18, freq, 'sawtooth', 0.16, 2600, this.leadBus)
+      this.tone(t, event.dur + 0.18, freq * 1.004, 'square', 0.05, 2000, this.leadBus)
     } else {
       this.tone(t, event.dur + 0.12, freq, 'triangle', 0.3, 3200)
     }
   }
 
-  play(buffer, t0, offset = 0) {
+  play(buffer, t0, offset = 0, bus = this.out) {
     const source = this.ctx.createBufferSource()
     source.buffer = buffer
-    source.connect(this.out)
+    source.connect(bus)
     source.start(t0, offset)
     this.sources.push(source)
+  }
+
+  setTeacherVolume(level) {
+    if (this.leadBus) this.leadBus.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02)
   }
 }
 

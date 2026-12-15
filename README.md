@@ -1,4 +1,4 @@
-# fours
+# Jam with Hunter
 
 Trade solos with a teacher over a backing band. The teacher plays, then the student answers. The app listens and scores how many of the student's notes land in key.
 
@@ -14,10 +14,23 @@ npm test
 
 | Route | What it does |
 | --- | --- |
-| `/` | Lesson library |
-| `/play/:id` | Play-along with the chord readout, whose turn it is, a live note lane and the scale box on the fretboard |
-| `/score` | Score after a run, broken down by turn |
-| `/studio` | Lesson builder for Hunter: key, tempo, feel, who plays which bars, and the band and teacher audio (generated, uploaded or recorded) |
+| `/` | Home: up-next lesson, streak, minutes, XP and learning paths |
+| `/lesson/:id` | Hunter's note, the scale on the neck, the changes with target notes, and your score history |
+| `/play/:id` | Play-along. Tempo, key, Hunter on or muted, Jam or Listen, the live note lane, and a full-neck fretboard that lights up the current chord's tones |
+| `/score` | Grade, XP, scores for each skill, coach tips, the notes from each turn, and a replay of your take |
+| `/progress` | Streak, minutes, score chart, skill averages, path completion and recent runs |
+| `/studio` | Lesson builder: key, tempo, level, form, feel, scale, mode, path, a note to students, who plays which bar, and the band and Hunter audio |
+
+## Music
+
+Defined in `src/music/theory.js`:
+
+- **Forms:** 12-bar blues, jazz blues, minor blues, ii–V–I and a minor vamp
+- **Feels:** shuffle, swing, funk and rock
+- **Scales:** minor blues, minor pentatonic, major blues, mixolydian, dorian and major
+- **Modes:** Trade, where you answer Hunter, and Echo, where you play his phrase back
+
+Scoring looks at note choice (scale plus the current chord), chord tones on beats 1 and 3, timing against the groove's grid, space, range and, in Echo mode, how closely you matched Hunter. The result is an overall grade from S to D, XP, and two coach tips.
 
 ## Audio
 
@@ -36,7 +49,7 @@ Either backend can be swapped for another one that implements the same methods: 
 
 ### Supabase setup
 
-1. In the SQL editor, run `supabase/setup.sql`. It creates the `lessons` and `scores` tables, the `audio` bucket and the four starter lessons. You can run it again safely.
+1. In the SQL editor, run `supabase/setup.sql`. It creates or upgrades the `lessons` and `scores` tables and the `audio` bucket, and loads the nine starter lessons. You can run it again safely.
 2. In Vercel, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable key), then redeploy.
 
 The project values are in `.env.example`.

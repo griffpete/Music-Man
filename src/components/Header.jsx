@@ -8,10 +8,11 @@ export default function Header() {
     <header className="header">
       <Link to="/" className="brand">
         <Logo />
-        <span>fours</span>
+        <span>Jam with Hunter</span>
       </Link>
       <nav className="nav">
         <NavLink to="/" end className={navClass}>Play</NavLink>
+        <NavLink to="/progress" className={navClass}>Progress</NavLink>
         <NavLink to="/studio" className={navClass}>Studio</NavLink>
       </nav>
     </header>
