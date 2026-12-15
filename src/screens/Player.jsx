@@ -5,7 +5,7 @@ import { createListener, engine, openMicrophone } from '../audio/engine'
 import { createSegmenter, midiFromSamples } from '../audio/pitch.js'
 import {
   FEELS, KEY_PC, MODES, STUDENT, TEACHER, barDuration, chordAt, echoLines, formLength, isGoodNote, leadNotes, relative,
-  scoreSession, transpose, writeLines,
+  scoreSession, writeLines,
 } from '../music/theory.js'
 import NoteLane from '../components/NoteLane'
 import BarStrip from '../components/BarStrip'
@@ -27,8 +27,8 @@ export default function Player() {
   const [playing, setPlaying] = useState(false)
   const [now, setNow] = useState(0)
   const [mic, setMic] = useState('off')
+  const [rec, setRec] = useState(false)
   const [tempo, setTempo] = useState(1)
-  const [shift, setShift] = useState(0)
   const [hunterOn, setHunterOn] = useState(true)
   const [listenOnly, setListenOnly] = useState(Boolean(location.state?.listen))
 
@@ -71,7 +71,7 @@ export default function Player() {
   )
 
   const hasAudio = Boolean(audio && (audio.backing || audio.teacher))
-  const key = hasAudio || !lesson ? lesson?.key : transpose(lesson.key, shift)
+  const key = lesson?.key
   const bpm = hasAudio || !lesson ? lesson?.bpm : Math.round(lesson.bpm * tempo)
 
   useEffect(() => {
@@ -109,9 +109,9 @@ export default function Player() {
     events.current = [...teacherLines, ...studentLines]
 
     let takeUrl = null
-    if (!listenOnly && listener.current && stream.current) {
+    if (!listenOnly && rec && stream.current) {
       const chunks = []
-      const take = new MediaRecorder(stream.current)
+      const take = new MediaRecorder(engine.mix(stream.current))
       take.ondataavailable = (e) => chunks.push(e.data)
       take.onstop = () => {
         takeUrl = URL.createObjectURL(new Blob(chunks, { type: take.mimeType }))
@@ -133,7 +133,7 @@ export default function Player() {
       const result = scoreSession(lesson, events.current, { key, bpm })
       const go = () => {
         recordScore(lesson.id, result, { seconds: Math.round(total), key, bpm })
-        navigate('/score', { state: { result, lessonId: id, from: backTo, takeUrl, key, bpm } })
+        navigate('/score', { state: { result, lessonId: id, from: backTo, takeUrl, takeSeconds: total + bar, key, bpm } })
       }
       if (recorder.current?.state === 'recording') {
         recorder.current.addEventListener('stop', () => setTimeout(go, 0), { once: true })
@@ -161,7 +161,7 @@ export default function Player() {
     setNow(-bar)
     setPlaying(true)
     frame.current = requestAnimationFrame(tick)
-  }, [lesson, audio, key, bpm, hunterOn, listenOnly, id, backTo, navigate, stop, recordScore])
+  }, [lesson, audio, key, bpm, hunterOn, listenOnly, rec, id, backTo, navigate, stop, recordScore])
 
   useEffect(() => {
     if ((location.state?.autoplay || location.state?.listen) && audio && !autoplayed.current) {
@@ -170,21 +170,30 @@ export default function Player() {
     }
   }, [audio, location.state, start])
 
-  const toggleMic = async () => {
-    if (mic === 'on') {
-      stream.current?.getTracks().forEach((track) => track.stop())
-      listener.current = null
-      stream.current = null
-      setMic('off')
-      return
-    }
+  const micOn = async () => {
     try {
       stream.current = await openMicrophone()
       listener.current = createListener(stream.current)
       setMic('on')
+      return true
     } catch {
       setMic('blocked')
+      return false
     }
+  }
+
+  const toggleMic = async () => {
+    if (mic !== 'on') return micOn()
+    stream.current?.getTracks().forEach((track) => track.stop())
+    listener.current = null
+    stream.current = null
+    setMic('off')
+    setRec(false)
+  }
+
+  const toggleRec = async () => {
+    if (rec) return setRec(false)
+    if (mic === 'on' || (await micOn())) setRec(true)
   }
 
   if (!lesson) return status === 'loading' ? null : <Navigate to="/" replace />
@@ -252,10 +261,16 @@ export default function Player() {
           <h1>{lesson.title || 'Untitled lesson'}</h1>
           <span className="tag">{key} · {bpm} bpm · {FEELS[lesson.style].name} · {MODES[lesson.mode].name}</span>
         </div>
-        <button type="button" className={`mic-toggle lift${mic === 'on' ? ' is-on' : ''}`} onClick={toggleMic} disabled={playing}>
-          <MicIcon />
-          {micLabel}
-        </button>
+        <div className="player-tools">
+          <button type="button" className={`rec-toggle lift${rec ? ' is-on' : ''}${rec && playing && !listenOnly ? ' is-live' : ''}`} onClick={toggleRec} disabled={playing}>
+            <span className="rec-dot" />
+            {rec ? (playing && !listenOnly ? 'Recording' : 'Record on') : 'Record'}
+          </button>
+          <button type="button" className={`mic-toggle lift${mic === 'on' ? ' is-on' : ''}`} onClick={toggleMic} disabled={playing}>
+            <MicIcon />
+            {micLabel}
+          </button>
+        </div>
       </div>
 
       <div className="controls">
@@ -267,14 +282,6 @@ export default function Player() {
                 {Math.round(t * 100)}%
               </button>
             ))}
-          </div>
-        </div>
-        <div className="control">
-          <span className="field-label">Key</span>
-          <div className="stepper">
-            <button type="button" className="chip" aria-label="Key down" disabled={playing || hasAudio} onClick={() => setShift((s) => s - 1)}>−</button>
-            <strong>{key}</strong>
-            <button type="button" className="chip" aria-label="Key up" disabled={playing || hasAudio} onClick={() => setShift((s) => s + 1)}>+</button>
           </div>
         </div>
         <div className="control">

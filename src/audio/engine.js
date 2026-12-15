@@ -33,6 +33,9 @@ class Engine {
     this.compressor = ctx.createDynamicsCompressor()
     this.out.connect(this.compressor)
     this.compressor.connect(ctx.destination)
+    this.tap = ctx.createMediaStreamDestination()
+    this.compressor.connect(this.tap)
+    this.inputs = []
     this.leadBus = ctx.createGain()
     this.leadBus.connect(this.out)
     this.sources = []
@@ -46,12 +49,26 @@ class Engine {
         return
       }
     })
+    ;(this.inputs || []).forEach((input) => input.disconnect())
     if (this.out) {
       this.out.disconnect()
       this.compressor.disconnect()
     }
+    this.inputs = []
     this.out = null
     this.sources = []
+  }
+
+  mix(micStream) {
+    if (micStream) {
+      const input = this.ctx.createMediaStreamSource(micStream)
+      const gain = this.ctx.createGain()
+      gain.gain.value = 1.4
+      input.connect(gain)
+      gain.connect(this.tap)
+      this.inputs.push(input, gain)
+    }
+    return this.tap.stream
   }
 
   decode(arrayBuffer) {

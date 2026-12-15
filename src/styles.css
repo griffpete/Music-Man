@@ -371,3 +371,17 @@ p { margin: 0; }
   .bars, .turn-map { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
 }
 .star-count svg { color: var(--gold); }
+.player-tools { display: flex; gap: 10px; flex-wrap: wrap; }
+.rec-toggle { display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 11px 18px; font-size: 14px; font-weight: 900; border: 2px solid var(--line-strong); background: var(--surface); box-shadow: 0 3px 0 var(--line-strong); }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #e5484d; }
+.rec-toggle.is-on { background: #e5484d; color: #fff; border-color: #e5484d; box-shadow: 0 3px 0 #b8363a; }
+.rec-toggle.is-on .rec-dot { background: #fff; }
+.rec-toggle.is-live .rec-dot { animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }
+.recording { align-self: stretch; display: flex; align-items: center; gap: 18px; background: var(--surface); border: 2px solid var(--line); border-radius: 22px; padding: 16px 20px; box-shadow: 0 4px 0 var(--line); }
+.recording-play { width: 56px; height: 56px; flex: none; border-radius: 50%; border: 0; background: var(--c); color: #fff; display: grid; place-items: center; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2); }
+.recording-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.recording-head { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.recording-bar { height: 12px; border-radius: 99px; background: var(--surface-2); cursor: pointer; overflow: hidden; }
+.recording-bar span { display: block; height: 100%; background: var(--c); border-radius: 99px; }
+.rec-toggle.is-live:disabled { opacity: 1; cursor: default; }

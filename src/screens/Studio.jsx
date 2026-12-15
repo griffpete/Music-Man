@@ -233,7 +233,7 @@ export default function Studio() {
                   <input type="range" min="50" max="220" value={draft.bpm} aria-label="Tempo" onChange={(e) => update({ bpm: Number(e.target.value) })} />
                   <strong>{draft.bpm}</strong>
                 </div>
-                <span className="field-label">Level</span>
+                <span className="field-label">Unit</span>
                 <div className="chips">
                   {[1, 2, 3, 4, 5].map((level) => (
                     <button key={level} type="button" className={`chip lift${draft.level === level ? ' is-on' : ''}`} onClick={() => update({ level })}>{level}</button>

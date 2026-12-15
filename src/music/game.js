@@ -1,7 +1,6 @@
-import { GENRES } from './theory.js'
+import { GENRES, SCALES } from './theory.js'
 
 export const DAILY_GOAL = 60
-export const UNIT_NAMES = ['First phrases', 'Call and response', 'Through the changes', 'Language', 'Mastery']
 
 export const starsFor = (best) => (best === undefined || best === null ? 0 : best >= 90 ? 3 : best >= 75 ? 2 : best >= 60 ? 1 : 0)
 
@@ -73,4 +72,9 @@ export function achievements(scores, lessons, stats) {
     { id: 'minutes60', name: 'Hour in', detail: 'Play 60 minutes', value: Math.min(60, stats.minutes), goal: 60 },
   ]
   return list.map((a) => ({ ...a, earned: a.value >= a.goal }))
+}
+
+export const unitFocus = (nodes) => {
+  const parts = [...new Set(nodes.map(({ lesson }) => `${lesson.key} ${SCALES[lesson.scale].name.toLowerCase()}`))]
+  return parts.join(' + ')
 }

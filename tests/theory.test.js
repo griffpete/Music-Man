@@ -115,3 +115,10 @@ test('pitch detection finds guitar range notes', () => {
   }
   assert.equal(midiFromSamples(new Float32Array(2048), rate), -1)
 })
+
+test('each seeded unit stays in one key', async () => {
+  const { seedLessons } = await import('../src/music/seedLessons.js')
+  const units = {}
+  for (const l of seedLessons()) (units[`${l.path}-${l.level}`] ||= new Set()).add(l.key)
+  for (const keys of Object.values(units)) assert.equal(keys.size, 1)
+})

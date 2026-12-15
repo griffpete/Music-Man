@@ -17,8 +17,8 @@ npm test
 | `/` | Learn: genre tabs (Blues, Rock, Jazz, Funk) and a winding lesson path per genre with units, stars and locked lessons, plus a daily goal, level and achievements rail |
 | `/genres` | Every genre as a card with progress, stars, sessions and a jump back in button |
 | `/lesson/:id` | Hunter's note, the scale on the neck, the changes with target notes, and your score history |
-| `/play/:id` | Play-along. Tempo, key, Hunter on or muted, Jam or Listen, the live note lane, and a full-neck fretboard that lights up the current chord's tones |
-| `/score` | Stars and a celebration, grade, XP, scores for each skill, coach tips, the notes from each turn, and a replay of your take |
+| `/play/:id` | Play-along. Tempo, Hunter on or muted, Record (your guitar plus the band), Jam or Listen, the live note lane, and a full-neck fretboard that lights up the current chord's tones |
+| `/score` | Stars and a celebration, your recording to play back or save, grade, XP, scores for each skill, coach tips, the notes from each turn, and a replay of your take |
 | `/progress` | Streak, XP, level, progress by genre, score chart, skill averages, achievements and recent runs |
 | `/studio` | Lesson builder: key, tempo, level, form, feel, scale, mode, path, a note to students, who plays which bar, and the band and Hunter audio |
 

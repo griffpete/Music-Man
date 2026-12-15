@@ -6,7 +6,7 @@ import { seedLessons } from '../music/seedLessons.js'
 import { normalizeLesson } from '../music/theory.js'
 
 const LessonsContext = createContext(null)
-const SEEDED_KEY = `jam-seeded-v3-${store.name}`
+const SEEDED_KEY = `jam-seeded-v4-${store.name}`
 
 const newestFirst = (list) =>
   [...list].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))

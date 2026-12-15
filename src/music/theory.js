@@ -37,6 +37,7 @@ export const FORMS = {
 export const SCALES = {
   minorBlues: { name: 'Minor blues', steps: [0, 3, 5, 6, 7, 10] },
   minorPent: { name: 'Minor pentatonic', steps: [0, 3, 5, 7, 10] },
+  majorPent: { name: 'Major pentatonic', steps: [0, 2, 4, 7, 9] },
   majorBlues: { name: 'Major blues', steps: [0, 2, 3, 4, 7, 9] },
   mixolydian: { name: 'Mixolydian', steps: [0, 2, 4, 5, 7, 9, 10] },
   dorian: { name: 'Dorian', steps: [0, 2, 3, 5, 7, 9, 10] },
@@ -397,7 +398,7 @@ function coachTips(lesson, dims, turns, mine, key, barOf) {
     if (dim === 'range') tips.push('Use more of the neck. Reach for the same notes an octave up.')
     if (dim === 'echo') tips.push("Listen to Hunter's whole line first, then play it back note for note.")
   })
-  if (!tips.length) tips.push('Strong session. Try it at full tempo or in a new key.')
+  if (!tips.length) tips.push('Strong session. Try it at full tempo, then move on to the next lesson.')
   return tips
 }
 

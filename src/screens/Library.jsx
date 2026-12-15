@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
 import { FEELS, GENRES, genreOf } from '../music/theory.js'
-import { UNIT_NAMES, genrePath, genreSummary } from '../music/game.js'
+import { genrePath, genreSummary, unitFocus } from '../music/game.js'
 import { CheckIcon, EarIcon, LockIcon, PlayIcon } from '../components/Icons'
 import { GenreAvatar, Rail, Stars } from '../components/Game'
 
@@ -65,7 +65,7 @@ export default function Library() {
               <div className="unit-head" style={{ '--c': genre.color }}>
                 <div>
                   <span className="eyebrow">Unit {unit.level}</span>
-                  <h2>{UNIT_NAMES[unit.level - 1] || 'Unit'}</h2>
+                  <h2>{unitFocus(unit.nodes)}</h2>
                 </div>
                 <GenreAvatar genre={genre} size={52} />
               </div>
