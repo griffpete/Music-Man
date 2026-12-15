@@ -50,11 +50,29 @@ export const FEELS = {
   rock: { name: 'Rock', swing: false },
 }
 
-export const PATHS = [
-  { id: 'blues', name: 'Blues foundations' },
-  { id: 'jazz', name: 'Jazz language' },
-  { id: 'groove', name: 'Groove' },
+const photo = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=480&h=480&q=70`
+
+export const GENRES = [
+  {
+    id: 'blues', name: 'Blues', tagline: 'Where every guitarist starts', color: '#2f6fed', shade: '#1f53c0', soft: '#e8f0ff',
+    image: photo('1499314722718-0827eb4deb71'), credit: 'César Guadarrama Cantú', creditUrl: 'https://unsplash.com/photos/man-playing-saxophone-1FlHdAg6Mzs',
+  },
+  {
+    id: 'rock', name: 'Rock', tagline: 'Big riffs, bigger bends', color: '#e5484d', shade: '#b8363a', soft: '#ffeceb',
+    image: photo('1500223549-887be537a3a2'), credit: 'Harry Knight', creditUrl: 'https://unsplash.com/photos/OYjRGPStC5w',
+  },
+  {
+    id: 'jazz', name: 'Jazz', tagline: 'Speak the language of the changes', color: '#7c4dcc', shade: '#5f37a6', soft: '#f1eaff',
+    image: photo('1490915829216-3f2347b1e830'), credit: 'AJ Garcia', creditUrl: 'https://unsplash.com/photos/greyscale-photo-of-man-playing-electric-guitar-on-stage-Io89_xzWFp0',
+  },
+  {
+    id: 'funk', name: 'Funk', tagline: 'Rhythm first, always', color: '#e08a00', shade: '#b56f00', soft: '#fff3dc',
+    image: photo('1512404871764-1cf03a297841'), credit: 'Andy Lee', creditUrl: 'https://unsplash.com/photos/man-playing-as-electric-bass-guitar-FuDKEwFLsQU',
+  },
 ]
+
+export const PATHS = GENRES
+export const genreOf = (id) => GENRES.find((g) => g.id === id) || GENRES[0]
 
 export const MODES = {
   trade: { name: 'Trade' },
@@ -104,7 +122,7 @@ export function normalizeLesson(lesson) {
     trade,
     turns,
     level: lesson.level || 1,
-    path: PATHS.some((p) => p.id === lesson.path) ? lesson.path : 'blues',
+    path: GENRES.some((g) => g.id === lesson.path) ? lesson.path : lesson.path === 'groove' ? (lesson.style === 'rock' ? 'rock' : 'funk') : 'blues',
     mode: MODES[lesson.mode] ? lesson.mode : 'trade',
     notes: lesson.notes || '',
     published: lesson.published ?? true,

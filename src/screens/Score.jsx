@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
-import { DIMENSIONS } from '../music/theory.js'
+import { DIMENSIONS, genreOf } from '../music/theory.js'
+import { genrePath, starsFor } from '../music/game.js'
+import { Stars } from '../components/Game'
 import { SkillBars } from '../components/Bits'
 import { PauseIcon, PlayIcon } from '../components/Icons'
 
@@ -10,7 +12,7 @@ const CIRCUMFERENCE = 2 * Math.PI * 100
 export default function Score() {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { lessons } = useLessons()
+  const { lessons, bestScores } = useLessons()
   const [hearing, setHearing] = useState(false)
   const take = useRef(null)
 
@@ -19,8 +21,10 @@ export default function Score() {
   if (!state?.result) return <Navigate to="/" replace />
   const { result, lessonId, from, takeUrl } = state
   const lesson = lessons.find((l) => l.id === lessonId)
-  const siblings = lesson ? lessons.filter((l) => l.published && l.path === lesson.path).sort((a, b) => a.level - b.level) : []
-  const next = siblings[siblings.findIndex((l) => l.id === lessonId) + 1]
+  const path = lesson ? genrePath(lessons, lesson.path, bestScores) : []
+  const next = path[path.findIndex((n) => n.lesson.id === lessonId) + 1]?.lesson
+  const genre = genreOf(lesson?.path)
+  const stars = starsFor(result.overall)
 
   const skills = Object.entries(result.dims).map(([id, value]) => ({ id, name: DIMENSIONS[id], value }))
 
@@ -36,6 +40,11 @@ export default function Score() {
 
   return (
     <section className="score">
+      <div className="celebrate" style={{ '--c': genre.color }}>
+        {stars > 0 && <div className="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</div>}
+        <h1>{stars === 3 ? 'Perfect jam!' : stars > 0 ? 'Lesson complete!' : result.total ? 'Keep practicing' : 'No notes heard'}</h1>
+        <Stars count={stars} size={44} />
+      </div>
       <div className="score-top">
         <div className="ring">
           <svg width="240" height="240" viewBox="0 0 240 240" aria-hidden="true">
@@ -87,14 +96,17 @@ export default function Score() {
 
       <div className="actions">
         {takeUrl && (
-          <button type="button" className="pill lift" onClick={toggleTake}>
+          <button type="button" className="btn btn-ghost" onClick={toggleTake}>
             {hearing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
             Hear your take
           </button>
         )}
-        <button type="button" className="pill is-primary lift" onClick={() => navigate(`/play/${lessonId}`, { state: { from, autoplay: true } })}>Again</button>
-        {next && <button type="button" className="pill lift" onClick={() => navigate(`/lesson/${next.id}`)}>Next lesson</button>}
-        <button type="button" className="pill lift" onClick={() => navigate(from || '/')}>Done</button>
+        <button type="button" className="btn btn-ghost" onClick={() => navigate(`/play/${lessonId}`, { state: { from, autoplay: true } })}>Try again</button>
+        {next && stars > 0 ? (
+          <button type="button" className="btn btn-color" style={{ '--c': genre.color, '--s': genre.shade }} onClick={() => navigate(`/lesson/${next.id}`)}>Continue</button>
+        ) : (
+          <button type="button" className="btn btn-color" style={{ '--c': genre.color, '--s': genre.shade }} onClick={() => navigate(lesson ? `/?genre=${lesson.path}` : '/')}>Back to path</button>
+        )}
       </div>
     </section>
   )
