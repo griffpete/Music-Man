@@ -1,5 +1,5 @@
 const DB_NAME = 'fours'
-const VERSION = 2
+const VERSION = 3
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -9,6 +9,7 @@ function openDb() {
       if (!db.objectStoreNames.contains('lessons')) db.createObjectStore('lessons', { keyPath: 'id' })
       if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio')
       if (!db.objectStoreNames.contains('scores')) db.createObjectStore('scores', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('genres')) db.createObjectStore('genres', { keyPath: 'id' })
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -30,6 +31,9 @@ export const localStore = {
   listLessons: () => run('lessons', 'readonly', (store) => store.getAll()),
   saveLesson: (lesson) => run('lessons', 'readwrite', (store) => store.put(lesson)),
   deleteLesson: (id) => run('lessons', 'readwrite', (store) => store.delete(id)),
+  listGenres: () => run('genres', 'readonly', (store) => store.getAll()),
+  saveGenre: (genre) => run('genres', 'readwrite', (store) => store.put(genre)),
+  deleteGenre: (id) => run('genres', 'readwrite', (store) => store.delete(id)),
   async saveAudio(blob) {
     const id = crypto.randomUUID()
     await run('audio', 'readwrite', (store) => store.put(blob, id))

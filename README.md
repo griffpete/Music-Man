@@ -20,9 +20,12 @@ npm test
 | `/play/:id` | Play-along. Tempo, Hunter on or muted, Record (your guitar plus the band), Jam or Listen, the live note lane, and a full-neck fretboard that lights up the current chord's tones |
 | `/score` | Stars and a celebration, your recording to play back or save, grade, XP, scores for each skill, coach tips, the notes from each turn, and a replay of your take |
 | `/progress` | Streak, XP, level, progress by genre, score chart, skill averages, achievements and recent runs |
-| `/studio` | Lesson builder: key, tempo, level, form, feel, scale, mode, path, a note to students, who plays which bar, and the band and Hunter audio |
+| `/studio` | Admin only. Path builder: pick or create a genre (name, tagline, color, photo), drag lessons between units, rename and reorder units, add lessons in place, and preview the path as a new student sees it |
+| `/studio/:id` | Admin only. Lesson editor: key, tempo, unit, form, feel, scale, mode, genre, a note to students, who plays which bar, and the band and Hunter audio |
 
 Genre photos are hotlinked from Unsplash and credited on the Learn page. If one fails to load, the genre's letter shows instead.
+
+Switch between User and Admin from the button in the top right. Admin adds Studio to the menu. There is no login yet, so anyone can switch.
 
 ## Music
 

@@ -3,11 +3,11 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
 import { engine, openMicrophone } from '../audio/engine'
 import { peaksOf, transcribeTeacher } from '../audio/pitch'
-import { FEELS, FORMS, KEYS, MODES, PATHS, SCALES, STUDENT, TEACHER, barDuration, chordAt, makeTurns, normalizeLesson } from '../music/theory.js'
+import { FEELS, FORMS, KEYS, MODES, SCALES, STUDENT, TEACHER, barDuration, chordAt, makeTurns, normalizeLesson } from '../music/theory.js'
 import { LevelDots } from '../components/Bits'
-import { blankLesson } from '../music/seedLessons'
 import AudioLane from '../components/AudioLane'
-import { PlayIcon, PlusIcon, TrashIcon } from '../components/Icons'
+import { BackIcon, PlayIcon, TrashIcon } from '../components/Icons'
+import { GenreAvatar } from '../components/Game'
 
 const TEACHER_LANE = 'teacher'
 
@@ -16,7 +16,7 @@ const copyLesson = (lesson) => ({ ...lesson, turns: [...lesson.turns], backing: 
 export default function Studio() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { lessons, status, draft, setDraft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize } = useLessons()
+  const { lessons, status, draft, setDraft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, genres, genreOf } = useLessons()
   const [recording, setRecording] = useState(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState({ text: '', bad: false })
@@ -29,22 +29,11 @@ export default function Studio() {
 
   useEffect(() => {
     setArmed(false)
-    if (!id) {
-      setDraft(null)
-      return
-    }
     if (latestDraft.current?.id === id) return
     const lesson = lessons.find((l) => l.id === id)
     if (lesson) setDraft(copyLesson(lesson))
     else if (status !== 'loading') navigate('/studio', { replace: true })
   }, [id, lessons, status, setDraft, navigate])
-
-  const startNew = () => {
-    const lesson = blankLesson()
-    latestDraft.current = lesson
-    setDraft(lesson)
-    navigate(`/studio/${lesson.id}`)
-  }
 
   useEffect(
     () => () => {
@@ -153,7 +142,7 @@ export default function Studio() {
     try {
       const saved = await saveLesson({ ...draft, published })
       setDraft(null)
-      navigate(published ? `/lesson/${saved.id}` : '/studio', { state: { fresh: saved.id } })
+      navigate(`/studio?genre=${saved.path}`)
     } catch {
       say('Could not publish. Check the storage connection.', true)
       setBusy(false)
@@ -168,7 +157,7 @@ export default function Studio() {
     const exists = lessons.some((l) => l.id === draft.id)
     if (exists) await deleteLesson(draft.id)
     setDraft(null)
-    navigate('/studio')
+    navigate(`/studio?genre=${draft.path}`)
   }
 
   const reshape = (patch) => setDraft((d) => {
@@ -185,33 +174,27 @@ export default function Studio() {
 
   const locked = busy || Boolean(recording)
 
+  if (!draft) return null
+
+  const genre = genreOf(draft.path)
+  const unitCount = Math.max(1, ...lessons.filter((l) => l.path === draft.path && l.id !== draft.id).map((l) => l.level)) + 1
+  const back = () => {
+    stopRecording()
+    setDraft(null)
+    navigate(`/studio?genre=${draft.path}`)
+  }
+
   return (
     <section className="studio">
-      <aside className="studio-list">
-        <button type="button" className="new-lesson lift" onClick={startNew}>
-          <PlusIcon />
-          New lesson
+      <div className="studio-top">
+        <button type="button" className="icon-button lift" aria-label="Back to path" onClick={back}>
+          <BackIcon />
         </button>
-        {lessons.map((lesson) => (
-          <button
-            key={lesson.id}
-            type="button"
-            className={`list-item lift${draft?.id === lesson.id ? ' is-active' : ''}`}
-            onClick={() => navigate(`/studio/${lesson.id}`)}
-          >
-            <b>{lesson.key}</b>
-            <span>
-              {lesson.title}
-              <small className="muted">{lesson.published ? `${lesson.bpm} bpm · ${FEELS[lesson.style].name}` : 'Draft'}</small>
-            </span>
-          </button>
-        ))}
-      </aside>
-
+        <GenreAvatar genre={genre} size={40} />
+        <span className="eyebrow" style={{ color: genre.color }}>{genre.name} · Unit {draft.level}</span>
+        {!draft.published && <span className="tag">Draft</span>}
+      </div>
       <div className="editor">
-        {!draft ? (
-          <div className="panel empty">Pick a lesson or start a new one.</div>
-        ) : (
           <div className="panel editor-panel">
             <label>
               <span className="visually-hidden">Lesson name</span>
@@ -235,8 +218,8 @@ export default function Studio() {
                 </div>
                 <span className="field-label">Unit</span>
                 <div className="chips">
-                  {[1, 2, 3, 4, 5].map((level) => (
-                    <button key={level} type="button" className={`chip lift${draft.level === level ? ' is-on' : ''}`} onClick={() => update({ level })}>{level}</button>
+                  {Array.from({ length: Math.max(unitCount, draft.level) }, (_, i) => i + 1).map((level) => (
+                    <button key={level} type="button" className={`chip lift${draft.level === level ? ' is-on' : ''}`} onClick={() => update({ level, position: null })}>{level}</button>
                   ))}
                 </div>
               </div>
@@ -247,7 +230,7 @@ export default function Studio() {
               <Choice label="Feel" options={FEELS} value={draft.style} onPick={(style) => update({ style })} />
               <Choice label="Scale" options={SCALES} value={draft.scale} onPick={(scale) => update({ scale })} />
               <Choice label="Mode" options={MODES} value={draft.mode} onPick={(mode) => update({ mode })} />
-              <Choice label="Path" options={Object.fromEntries(PATHS.map((p) => [p.id, p]))} value={draft.path} onPick={(path) => update({ path })} />
+              <Choice label="Genre" options={Object.fromEntries(genres.map((g) => [g.id, g]))} value={draft.path} onPick={(path) => update({ path, position: null })} />
             </div>
 
             <label className="field">
@@ -330,7 +313,6 @@ export default function Studio() {
               </div>
             </div>
           </div>
-        )}
       </div>
     </section>
   )

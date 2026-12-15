@@ -6,8 +6,8 @@ import { GenreAvatar } from '../components/Game'
 import { PlayIcon, StarIcon } from '../components/Icons'
 
 export default function Genres() {
-  const { lessons, scores, bestScores } = useLessons()
-  const summary = genreSummary(lessons, scores, bestScores)
+  const { lessons, scores, bestScores, genres } = useLessons()
+  const summary = genreSummary(genres, lessons, scores, bestScores)
 
   return (
     <section className="page">

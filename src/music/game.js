@@ -1,4 +1,4 @@
-import { GENRES, SCALES } from './theory.js'
+import { SCALES } from './theory.js'
 
 export const DAILY_GOAL = 60
 
@@ -21,8 +21,13 @@ export function todayXp(scores, now = new Date()) {
   return scores.filter((s) => new Date(s.createdAt).toDateString() === today).reduce((sum, s) => sum + (s.xp || 0), 0)
 }
 
+export const unitLessons = (lessons, genreId, level) =>
+  lessons
+    .filter((l) => l.path === genreId && l.level === level)
+    .sort((a, b) => (a.position ?? 1e6) - (b.position ?? 1e6) || String(a.createdAt).localeCompare(String(b.createdAt)))
+
 export function genrePath(lessons, genreId, bestScores) {
-  const items = lessons.filter((l) => l.published && l.path === genreId).sort((a, b) => a.level - b.level || String(a.createdAt).localeCompare(String(b.createdAt)))
+  const items = lessons.filter((l) => l.published && l.path === genreId).sort((a, b) => a.level - b.level || (a.position ?? 1e6) - (b.position ?? 1e6) || String(a.createdAt).localeCompare(String(b.createdAt)))
   let open = true
   let currentFound = false
   return items.map((lesson) => {
@@ -38,8 +43,8 @@ export function genrePath(lessons, genreId, bestScores) {
   })
 }
 
-export function genreSummary(lessons, scores, bestScores) {
-  return GENRES.map((genre) => {
+export function genreSummary(genres, lessons, scores, bestScores) {
+  return genres.map((genre) => {
     const path = genrePath(lessons, genre.id, bestScores)
     const ids = new Set(path.map((n) => n.lesson.id))
     const runs = scores.filter((s) => ids.has(s.lessonId))

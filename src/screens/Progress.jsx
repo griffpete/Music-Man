@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
-import { genreOf, gradeFor, practiceStats } from '../music/theory.js'
+import { gradeFor, practiceStats } from '../music/theory.js'
 import { achievements, genreSummary, playerLevel } from '../music/game.js'
 import { FlameIcon, GradeBadge, LineChart, SkillBars } from '../components/Bits'
 import { GenreAvatar } from '../components/Game'
 import { BoltIcon, StarIcon, TrophyIcon } from '../components/Icons'
 
 export default function Progress() {
-  const { scores, lessons, bestScores } = useLessons()
+  const { scores, lessons, bestScores, genres, genreOf } = useLessons()
   const stats = practiceStats(scores)
   const level = playerLevel(stats.xp)
-  const summary = genreSummary(lessons, scores, bestScores)
+  const summary = genreSummary(genres, lessons, scores, bestScores)
   const badges = achievements(scores, lessons, stats)
   const ordered = [...scores].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
   const recent = [...scores].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 8)

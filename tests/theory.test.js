@@ -122,3 +122,19 @@ test('each seeded unit stays in one key', async () => {
   for (const l of seedLessons()) (units[`${l.path}-${l.level}`] ||= new Set()).add(l.key)
   for (const keys of Object.values(units)) assert.equal(keys.size, 1)
 })
+
+test('moving a lesson reorders and renumbers units', async () => {
+  const { moveLesson, tidy, swapUnits } = await import('../src/music/pathEdit.js')
+  const make = (id, level, position) => ({ id, level, position, createdAt: id })
+  const lessons = [make('a', 1, 0), make('b', 1, 1), make('c', 1, 2), make('d', 3, 0)]
+  const inUnit = (list, level) => list.filter((l) => l.level === level).sort((x, y) => x.position - y.position).map((l) => l.id)
+  const moved = moveLesson(lessons, 'a', 1, 3)
+  assert.deepEqual(inUnit(moved, 1), ['b', 'c', 'a'])
+  const across = tidy(moveLesson(lessons, 'b', 3, 0), { 3: 'Late' })
+  assert.deepEqual(inUnit(across.lessons, 1), ['a', 'c'])
+  assert.deepEqual(inUnit(across.lessons, 2), ['b', 'd'])
+  assert.deepEqual(across.units, { 2: 'Late' })
+  const swapped = swapUnits(across.lessons, across.units, 1, 2)
+  assert.deepEqual(inUnit(swapped.lessons, 1), ['b', 'd'])
+  assert.deepEqual(swapped.units, { 1: 'Late' })
+})

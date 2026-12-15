@@ -4,9 +4,12 @@ import { engine } from '../audio/engine'
 import { transcribeTeacher } from '../audio/pitch.js'
 import { seedLessons } from '../music/seedLessons.js'
 import { normalizeLesson } from '../music/theory.js'
+import { defaultGenres, fallbackGenre, normalizeGenre, sortGenres } from '../music/genres.js'
 
 const LessonsContext = createContext(null)
 const SEEDED_KEY = `jam-seeded-v4-${store.name}`
+const GENRES_SEEDED_KEY = `jam-genres-seeded-${store.name}`
+const ROLE_KEY = 'jam-role'
 
 const newestFirst = (list) =>
   [...list].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
@@ -16,6 +19,8 @@ export function LessonsProvider({ children }) {
   const [status, setStatus] = useState('loading')
   const [scores, setScores] = useState([])
   const [draft, setDraft] = useState(null)
+  const [genres, setGenres] = useState(defaultGenres)
+  const [role, setRoleState] = useState(() => localStorage.getItem(ROLE_KEY) || 'user')
   const buffers = useRef(new Map())
 
   const loadLessons = useCallback(async () => {
@@ -35,10 +40,25 @@ export function LessonsProvider({ children }) {
     }
   }, [])
 
+  const loadGenres = useCallback(async () => {
+    try {
+      let list = await store.listGenres()
+      if (!list.length && !localStorage.getItem(GENRES_SEEDED_KEY)) {
+        list = defaultGenres()
+        await Promise.all(list.map((genre) => store.saveGenre(genre)))
+        localStorage.setItem(GENRES_SEEDED_KEY, '1')
+      }
+      setGenres(sortGenres(list.map(normalizeGenre)))
+    } catch {
+      setGenres(defaultGenres())
+    }
+  }, [])
+
   useEffect(() => {
     loadLessons()
+    loadGenres()
     store.listScores().then(setScores).catch(() => setScores([]))
-  }, [loadLessons])
+  }, [loadLessons, loadGenres])
 
   const getBuffer = useCallback(async (audioId) => {
     if (!audioId) return null
@@ -90,6 +110,40 @@ export function LessonsProvider({ children }) {
     setLessons((list) => list.filter((l) => l.id !== id))
   }, [])
 
+  const placeLessons = useCallback(async (changed) => {
+    await Promise.all(changed.map((lesson) => store.saveLesson(lesson)))
+    const byId = Object.fromEntries(changed.map((l) => [l.id, l]))
+    setLessons((list) => list.map((l) => byId[l.id] || l))
+  }, [])
+
+  const saveGenre = useCallback(async (genre) => {
+    const done = normalizeGenre(genre)
+    await store.saveGenre(done)
+    setGenres((list) => sortGenres([...list.filter((g) => g.id !== done.id), done]))
+    return done
+  }, [])
+
+  const orderGenres = useCallback(async (ordered) => {
+    const placed = ordered.map((g, position) => ({ ...g, position }))
+    await Promise.all(placed.map((g) => store.saveGenre(g)))
+    setGenres(placed)
+  }, [])
+
+  const deleteGenre = useCallback(async (id) => {
+    const doomed = lessons.filter((l) => l.path === id)
+    await Promise.all(doomed.map((l) => store.deleteLesson(l.id)))
+    await store.deleteGenre(id)
+    setLessons((list) => list.filter((l) => l.path !== id))
+    setGenres((list) => list.filter((g) => g.id !== id))
+  }, [lessons])
+
+  const genreOf = useCallback((id) => genres.find((g) => g.id === id) || fallbackGenre(id), [genres])
+
+  const setRole = useCallback((next) => {
+    localStorage.setItem(ROLE_KEY, next)
+    setRoleState(next)
+  }, [])
+
   const recordScore = useCallback(
     async (lessonId, result, context) => {
       if (!lessons.some((l) => l.id === lessonId)) return
@@ -130,8 +184,9 @@ export function LessonsProvider({ children }) {
     () => ({
       lessons, status, draft, setDraft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize,
       scores, recordScore, bestScores, backend: store.name,
+      genres, genreOf, saveGenre, orderGenres, deleteGenre, placeLessons, role, setRole, isAdmin: role === 'admin',
     }),
-    [lessons, status, draft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, scores, recordScore, bestScores],
+    [lessons, status, draft, saveLesson, deleteLesson, saveAudio, loadLessonAudio, finalize, scores, recordScore, bestScores, genres, genreOf, saveGenre, orderGenres, deleteGenre, placeLessons, role, setRole],
   )
 
   return <LessonsContext.Provider value={value}>{children}</LessonsContext.Provider>

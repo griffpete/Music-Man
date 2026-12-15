@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
-import { DIMENSIONS, genreOf } from '../music/theory.js'
+import { DIMENSIONS } from '../music/theory.js'
 import { genrePath, starsFor } from '../music/game.js'
 import { Stars } from '../components/Game'
 import { SkillBars } from '../components/Bits'
@@ -62,7 +62,7 @@ function Recording({ url, seconds, title, color }) {
 export default function Score() {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { lessons, bestScores } = useLessons()
+  const { lessons, bestScores, genreOf } = useLessons()
   if (!state?.result) return <Navigate to="/" replace />
   const { result, lessonId, from, takeUrl, takeSeconds } = state
   const lesson = lessons.find((l) => l.id === lessonId)

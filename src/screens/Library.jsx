@@ -1,22 +1,19 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
-import { FEELS, GENRES, genreOf } from '../music/theory.js'
-import { genrePath, genreSummary, unitFocus } from '../music/game.js'
-import { CheckIcon, EarIcon, LockIcon, PlayIcon } from '../components/Icons'
+import { genrePath, genreSummary } from '../music/game.js'
+import { EditIcon, PlayIcon } from '../components/Icons'
+import PathTrack from '../components/PathTrack'
 import { GenreAvatar, Rail, Stars } from '../components/Game'
 
-const OFFSETS = [0, 56, 92, 56, 0, -56, -92, -56]
-
 export default function Library() {
-  const { lessons, status, bestScores, scores } = useLessons()
+  const { lessons, status, bestScores, scores, genres, genreOf, isAdmin } = useLessons()
   const [params, setParams] = useSearchParams()
-  const summary = genreSummary(lessons, scores, bestScores)
+  const summary = genreSummary(genres, lessons, scores, bestScores)
   const lastPlayed = scores[0] && lessons.find((l) => l.id === scores[0].lessonId)
-  const genre = genreOf(params.get('genre') || lastPlayed?.path || 'blues')
+  const genre = genreOf(params.get('genre') || lastPlayed?.path || genres[0]?.id)
   const path = genrePath(lessons, genre.id, bestScores)
-  const info = summary.find((s) => s.genre.id === genre.id)
-  const units = [...new Set(path.map((n) => n.lesson.level))].map((level) => ({ level, nodes: path.filter((n) => n.lesson.level === level) }))
-  let index = 0
+  const info = summary.find((s) => s.genre.id === genre.id) || { stars: 0, maxStars: 0, done: 0, total: 0, current: null }
+  const credited = genres.filter((g) => g.credit)
 
   return (
     <div className="with-rail">
@@ -51,59 +48,33 @@ export default function Library() {
               <span>{info.done}/{info.total} lessons</span>
             </div>
           </div>
-          {info.current && (
-            <Link to={`/play/${info.current.id}`} state={{ from: `/?genre=${genre.id}` }} className="btn btn-white">
-              <PlayIcon size={14} />
-              Continue
-            </Link>
-          )}
+          <div className="banner-actions">
+            {isAdmin && (
+              <Link to={`/studio?genre=${genre.id}`} className="btn btn-clear">
+                <EditIcon />
+                Edit path
+              </Link>
+            )}
+            {info.current && (
+              <Link to={`/play/${info.current.id}`} state={{ from: `/?genre=${genre.id}` }} className="btn btn-white">
+                <PlayIcon size={14} />
+                Continue
+              </Link>
+            )}
+          </div>
         </div>
 
-        <div className="path-track">
-          {units.map((unit) => (
-            <div key={unit.level} className="unit">
-              <div className="unit-head" style={{ '--c': genre.color }}>
-                <div>
-                  <span className="eyebrow">Unit {unit.level}</span>
-                  <h2>{unitFocus(unit.nodes)}</h2>
-                </div>
-                <GenreAvatar genre={genre} size={52} />
-              </div>
-              <div className="nodes">
-                {unit.nodes.map((node) => {
-                  const offset = OFFSETS[index++ % OFFSETS.length]
-                  const { lesson, state, stars } = node
-                  return (
-                    <div key={lesson.id} className="node-wrap" style={{ transform: `translateX(${offset}px)` }}>
-                      {state === 'current' && <span className="node-bubble" style={{ color: genre.color }}>Start</span>}
-                      <Link
-                        to={`/lesson/${lesson.id}`}
-                        className={`node is-${state}`}
-                        style={{ '--c': genre.color, '--s': genre.shade }}
-                        aria-label={`${lesson.title}${state === 'locked' ? ', locked' : ''}`}
-                      >
-                        {state === 'locked' ? <LockIcon /> : state === 'done' ? <CheckIcon /> : lesson.mode === 'echo' ? <EarIcon /> : <PlayIcon size={26} />}
-                      </Link>
-                      <span className="node-title">{lesson.title}</span>
-                      {state === 'done' ? <Stars count={stars} size={14} /> : <span className="node-meta">{lesson.key} · {FEELS[lesson.style].name}{lesson.mode === 'echo' ? ' · Echo' : ''}</span>}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-          {!path.length && <p className="muted center">No {genre.name.toLowerCase()} lessons yet. Hunter can add some in Studio.</p>}
-        </div>
+        <PathTrack genre={genre} path={path} empty={`No ${genre.name.toLowerCase()} lessons yet. ${isAdmin ? 'Add some in Studio.' : 'Check back soon.'}`} />
 
-        <p className="credit">
-          Photos from Unsplash:{' '}
-          {GENRES.map((g, i) => (
+        {credited.length > 0 && <p className="credit">
+          Photos:{' '}
+          {credited.map((g, i) => (
             <span key={g.id}>
-              <a href={g.creditUrl} target="_blank" rel="noreferrer">{g.credit}</a>
-              {i < GENRES.length - 1 ? ', ' : ''}
+              {g.creditUrl ? <a href={g.creditUrl} target="_blank" rel="noreferrer">{g.credit}</a> : g.credit}
+              {i < credited.length - 1 ? ', ' : ''}
             </span>
           ))}
-        </p>
+        </p>}
       </section>
       <Rail />
     </div>

@@ -12,7 +12,7 @@ const deviceId = () => {
   return id
 }
 
-const LESSON_FIELDS = ['id', 'title', 'key', 'bpm', 'style', 'form', 'scale', 'trade', 'choruses', 'level', 'path', 'mode', 'notes', 'seed', 'turns', 'backing', 'teacher', 'published']
+const LESSON_FIELDS = ['id', 'title', 'key', 'bpm', 'style', 'form', 'scale', 'trade', 'choruses', 'level', 'path', 'mode', 'notes', 'seed', 'turns', 'backing', 'teacher', 'published', 'position']
 
 const toRow = (lesson) => ({
   ...Object.fromEntries(LESSON_FIELDS.map((field) => [field, lesson[field]])),
@@ -22,6 +22,32 @@ const toRow = (lesson) => ({
 const fromRow = (row) => ({
   ...Object.fromEntries(LESSON_FIELDS.map((field) => [field, row[field]])),
   createdAt: row.created_at,
+})
+
+const toGenreRow = (genre) => ({
+  id: genre.id,
+  name: genre.name,
+  tagline: genre.tagline,
+  color: genre.color,
+  shade: genre.shade,
+  image: genre.image,
+  credit: genre.credit,
+  credit_url: genre.creditUrl,
+  units: genre.units,
+  position: genre.position,
+})
+
+const fromGenreRow = (row) => ({
+  id: row.id,
+  name: row.name,
+  tagline: row.tagline,
+  color: row.color,
+  shade: row.shade,
+  image: row.image,
+  credit: row.credit,
+  creditUrl: row.credit_url,
+  units: row.units,
+  position: row.position,
 })
 
 const fromScoreRow = (row) => ({
@@ -61,6 +87,16 @@ export function createSupabaseStore(url, anonKey) {
     },
     async deleteLesson(id) {
       check(await supabase.from('lessons').delete().eq('id', id))
+    },
+    async listGenres() {
+      const rows = check(await supabase.from('genres').select('*').order('position', { ascending: true }))
+      return rows.map(fromGenreRow)
+    },
+    async saveGenre(genre) {
+      check(await supabase.from('genres').upsert(toGenreRow(genre)))
+    },
+    async deleteGenre(id) {
+      check(await supabase.from('genres').delete().eq('id', id))
     },
     async saveAudio(blob) {
       const extension = (blob.type.split('/')[1] || 'webm').split(';')[0]

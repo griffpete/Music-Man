@@ -36,7 +36,7 @@ export const seedLessons = () =>
     }),
   )
 
-export const blankLesson = () =>
+export const blankLesson = (overrides = {}) =>
   normalizeLesson({
     id: crypto.randomUUID(),
     title: '',
@@ -53,4 +53,5 @@ export const blankLesson = () =>
     notes: '',
     published: false,
     seed: Math.floor(Math.random() * 100000),
+    ...overrides,
   })

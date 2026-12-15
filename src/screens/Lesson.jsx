@@ -1,6 +1,6 @@
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLessons } from '../state/LessonsContext'
-import { FEELS, FORMS, MODES, NOTE_NAMES, SCALES, TEACHER, chordAt, formLength, genreOf, scaleNoteNames } from '../music/theory.js'
+import { FEELS, FORMS, MODES, NOTE_NAMES, SCALES, TEACHER, chordAt, formLength, scaleNoteNames } from '../music/theory.js'
 import { genrePath } from '../music/game.js'
 import { GenreAvatar, Stars } from '../components/Game'
 import Fretboard from '../components/Fretboard'
@@ -10,7 +10,7 @@ import { LevelDots, LineChart } from '../components/Bits'
 export default function Lesson() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { lessons, status, scores, bestScores } = useLessons()
+  const { lessons, status, scores, bestScores, genreOf, isAdmin } = useLessons()
   const lesson = lessons.find((l) => l.id === id)
   if (!lesson) return status === 'loading' ? null : <Navigate to="/" replace />
 
@@ -28,9 +28,11 @@ export default function Lesson() {
           <BackIcon />
         </button>
         <span className="eyebrow">{genre.name} · Unit {lesson.level}</span>
-        <Link to={`/studio/${lesson.id}`} className="icon-button lift" aria-label="Edit in Studio" style={{ marginLeft: 'auto' }}>
-          <EditIcon />
-        </Link>
+        {isAdmin && (
+          <Link to={`/studio/${lesson.id}`} className="icon-button lift" aria-label="Edit in Studio" style={{ marginLeft: 'auto' }}>
+            <EditIcon />
+          </Link>
+        )}
       </div>
 
       <div className="lesson-hero">

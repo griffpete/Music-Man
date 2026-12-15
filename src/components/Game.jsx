@@ -13,8 +13,8 @@ export function GenreAvatar({ genre, size = 64, ring }) {
       className="avatar-photo"
       style={{ width: size, height: size, background: genre.color, boxShadow: ring ? `0 0 0 4px #fff, 0 0 0 ${4 + ring}px ${genre.color}` : undefined }}
     >
-      {!failed && <img src={genre.image} alt="" loading="lazy" onError={() => setFailed(true)} />}
-      {failed && <span className="avatar-letter" style={{ fontSize: size * 0.42 }}>{genre.name[0]}</span>}
+      {genre.image && !failed && <img src={genre.image} alt="" loading="lazy" onError={() => setFailed(true)} />}
+      {(!genre.image || failed) && <span className="avatar-letter" style={{ fontSize: size * 0.42 }}>{genre.name[0]}</span>}
     </span>
   )
 }

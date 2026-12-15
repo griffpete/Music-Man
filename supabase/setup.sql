@@ -33,6 +33,21 @@ alter table public.lessons add column if not exists level integer not null defau
 alter table public.lessons add column if not exists path text not null default 'blues';
 alter table public.lessons add column if not exists mode text not null default 'trade';
 alter table public.lessons add column if not exists notes text not null default '';
+alter table public.lessons add column if not exists position integer;
+
+create table if not exists public.genres (
+  id text primary key,
+  name text not null,
+  tagline text not null default '',
+  color text not null default '#2f6fed',
+  shade text not null default '#1f53c0',
+  image text not null default '',
+  credit text not null default '',
+  credit_url text not null default '',
+  units jsonb not null default '{}'::jsonb,
+  position integer not null default 0,
+  created_at timestamptz not null default now()
+);
 update public.lessons set style = case style when 'Blues' then 'shuffle' when 'Jazz' then 'swing' when 'Gospel' then 'shuffle' when 'Funk' then 'funk' else style end;
 
 create table if not exists public.scores (
@@ -69,13 +84,17 @@ drop policy if exists "users read own scores" on public.scores;
 drop policy if exists "users add own scores" on public.scores;
 drop policy if exists "users delete own scores" on public.scores;
 drop policy if exists "demo scores" on public.scores;
+drop policy if exists "demo genres" on public.genres;
 
 alter table public.lessons enable row level security;
 alter table public.scores enable row level security;
+alter table public.genres enable row level security;
 
 create policy "demo write lessons" on public.lessons
   for all to anon, authenticated using (true) with check (true);
 create policy "demo scores" on public.scores
+  for all to anon, authenticated using (true) with check (true);
+create policy "demo genres" on public.genres
   for all to anon, authenticated using (true) with check (true);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -128,3 +147,10 @@ on conflict (id) do update set
   seed = excluded.seed,
   turns = excluded.turns,
   published = excluded.published;
+
+insert into public.genres (id, name, tagline, color, shade, image, credit, credit_url, position) values
+  ('blues', 'Blues', 'Where every guitarist starts', '#2f6fed', '#1f53c0', 'https://images.unsplash.com/photo-1499314722718-0827eb4deb71?auto=format&fit=crop&w=480&h=480&q=70', 'César Guadarrama Cantú', 'https://unsplash.com/photos/man-playing-saxophone-1FlHdAg6Mzs', 0),
+  ('rock', 'Rock', 'Big riffs, bigger bends', '#e5484d', '#b8363a', 'https://images.unsplash.com/photo-1500223549-887be537a3a2?auto=format&fit=crop&w=480&h=480&q=70', 'Harry Knight', 'https://unsplash.com/photos/OYjRGPStC5w', 1),
+  ('jazz', 'Jazz', 'Speak the language of the changes', '#7c4dcc', '#5f37a6', 'https://images.unsplash.com/photo-1490915829216-3f2347b1e830?auto=format&fit=crop&w=480&h=480&q=70', 'AJ Garcia', 'https://unsplash.com/photos/greyscale-photo-of-man-playing-electric-guitar-on-stage-Io89_xzWFp0', 2),
+  ('funk', 'Funk', 'Rhythm first, always', '#e08a00', '#b56f00', 'https://images.unsplash.com/photo-1512404871764-1cf03a297841?auto=format&fit=crop&w=480&h=480&q=70', 'Andy Lee', 'https://unsplash.com/photos/man-playing-as-electric-bass-guitar-FuDKEwFLsQU', 3)
+on conflict (id) do nothing;
