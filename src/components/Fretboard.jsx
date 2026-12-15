@@ -1,11 +1,10 @@
-import { KEY_PC, SCALES, STRINGS, boxStartFret, relative } from '../music/theory.js'
+import { KEY_PC, SCALES, STRINGS, relative } from '../music/theory.js'
 
 const MARKERS = [3, 5, 7, 9, 12, 15, 17]
 
-export default function Fretboard({ lessonKey, scale, chord, active, span = 12 }) {
+export default function Fretboard({ lessonKey, scale, chord, active, span = 16 }) {
   const pc = KEY_PC[lessonKey]
-  const first = Math.max(0, boxStartFret(lessonKey) - 2)
-  const frets = Array.from({ length: span }, (_, k) => first + k)
+  const frets = Array.from({ length: span }, (_, k) => k)
   const steps = SCALES[scale].steps
   return (
     <div className="fretboard">
