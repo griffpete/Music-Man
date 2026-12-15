@@ -1,4 +1,4 @@
-# Jam with Hunter: what it's missing and where it goes
+# Jam Jam: what it's missing and where it goes
 
 ## The end goal
 

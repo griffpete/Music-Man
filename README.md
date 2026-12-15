@@ -1,4 +1,4 @@
-# Jam with Hunter
+# Jam Jam
 
 Trade solos with a teacher over a backing band. The teacher plays, then the student answers. The app listens and scores how many of the student's notes land in key.
 
